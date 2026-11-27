@@ -7,12 +7,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.view.HomeScreen
 import com.gfreeman.takeme.home.view.map.ArrivedToDestinationScreen
 import com.gfreeman.takeme.home.viewmodel.map.ArrivedToDestinationViewModel
@@ -102,6 +104,17 @@ fun TakeMeNavHost() {
                     navController.navigate("login") {
                         popUpTo("home") { inclusive = true }
                     }
+                },
+                onArrived = { start, destination ->
+                    navController.currentBackStackEntry?.savedStateHandle?.set(
+                        "arrival_start",
+                        start
+                    )
+                    navController.currentBackStackEntry?.savedStateHandle?.set(
+                        "arrival_destination",
+                        destination
+                    )
+                    navController.navigate("arrived")
                 }
             )
         }
@@ -124,8 +137,19 @@ fun TakeMeNavHost() {
         }
 
         // 5. Arrived to Destination Screen Route
-        composable("arrived") {
+        composable("arrived") { backStackEntry ->
             val arrivedViewModel: ArrivedToDestinationViewModel = hiltViewModel()
+            val homeState = navController.previousBackStackEntry?.savedStateHandle
+            val start = homeState?.get<Place>("arrival_start")
+            val destination = homeState?.get<Place>("arrival_destination")
+
+            LaunchedEffect(backStackEntry) {
+                if (destination != null) {
+                    arrivedViewModel.setPlaces(start, destination)
+                }
+            }
+            homeState?.remove<Place>("arrival_start")
+            homeState?.remove<Place>("arrival_destination")
             ArrivedToDestinationScreen(
                 viewModel = arrivedViewModel
             )

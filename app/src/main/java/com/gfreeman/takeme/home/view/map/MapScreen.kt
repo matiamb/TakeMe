@@ -83,6 +83,7 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.sources.GeoJsonSource
 
 /**
  * MapScreen Composable using Material 3 Scaffold layout.
@@ -91,7 +92,8 @@ import org.maplibre.android.maps.Style
 fun MapScreen(
     viewModel: MapViewModel,
     onNavigateToWeather: (Point) -> Unit,
-    onRequestPermission: () -> Unit
+    onRequestPermission: () -> Unit,
+    onArrived: (Place?, Place) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -123,6 +125,16 @@ fun MapScreen(
         if (map != null && style != null && uiState.routePoints.isNotEmpty()) {
             MapsManager.addRouteToMap(uiState.routePoints, style, context)
             MapsManager.fitCameraToRoute(map, route = uiState.routePoints, context = context)
+        } else if (style != null && style.getSourceAs<GeoJsonSource>("route-source") != null) {
+            MapsManager.clearRoute(style)
+        }
+    }
+    //updates the route blueline to the user movements
+    LaunchedEffect(uiState.remainingRoutePoints, currentStyle) {
+        val style = currentStyle
+        val remainingRoute = uiState.remainingRoutePoints
+        if (style != null && remainingRoute.size >= 2) {
+            MapsManager.updateRouteOnMap(remainingRoute, style)
         }
     }
     LaunchedEffect(uiState.navigateToWeather) {
@@ -148,6 +160,11 @@ fun MapScreen(
             }
         }
     }
+    LaunchedEffect(viewModel) {
+        viewModel.arrivalEvent.collect { event ->
+            onArrived(event.startPlace, event.destinationPlace)
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -156,11 +173,6 @@ fun MapScreen(
                 uiState = uiState,
                 onCancelRoute = {
                     viewModel.cancelRoute(context)
-                    val map = mapLibreMap
-                    val style = currentStyle
-                    if (map != null && style != null){
-                        MapsManager.clearRoute(style)
-                    }
                     navFabVisible = true
                 },
                 onWeatherFabClicked = {

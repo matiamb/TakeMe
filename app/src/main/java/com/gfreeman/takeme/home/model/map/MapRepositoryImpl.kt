@@ -85,7 +85,12 @@ class MapRepositoryImpl @Inject constructor(
     }
 
     private fun mapRoute(coordinates: List<List<Double>>?): List<Point> =
-        coordinates?.map { Point(it.first(), it.last()) } ?: emptyList()
+        coordinates?.map { coordinate ->
+            Point(
+                latitude = coordinate.last(),
+                longitude = coordinate.first()
+            )
+        } ?: emptyList()
 
     @SuppressLint("MissingPermission")
     override suspend fun getCurrentPosition(): Point? =

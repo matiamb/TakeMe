@@ -9,8 +9,10 @@ import com.gfreeman.takeme.home.model.map.Point
 import com.gfreeman.takeme.home.view.map.MapsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -25,12 +27,17 @@ data class MapUiState(
     val isSearching: Boolean = false,
     val searchResults: List<Place> = emptyList(),
     val routePoints: List<LatLng> = emptyList(),
+    val remainingRoutePoints: List<LatLng> = emptyList(),
     val isNavigating: Boolean = false,
     val startPlace: Place? = null,
     val destinationPlace: Place? = null,
     val errorMessage: String? = null,
     val navigateToWeather: Point? = null,
     val userLocation: Point? = null
+)
+data class ArrivalEvent(
+    val startPlace: Place?,
+    val destinationPlace: Place
 )
 
 /**
@@ -43,8 +50,15 @@ class MapViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(MapUiState())
     val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
+    private val _arrivalEvent = MutableSharedFlow<ArrivalEvent>()
+    val arrivalEvent = _arrivalEvent.asSharedFlow()
 
     private var locationJob: Job? = null
+    private var arrivalReadingsInRange = 0
+    private companion object {
+        const val ARRIVAL_RADIUS_METERS = 50.0
+        const val REQUIRED_ARRIVAL_READINGS = 2
+    }
 
     fun onSearchQueryChanged(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
@@ -88,13 +102,19 @@ class MapViewModel @Inject constructor(
             val start = Place("MyPosition", currentPos ?: Point(-31.4201, -64.1888))
             val rawRoute = mapRepository.getRoute(start, destination)
 
-            val latLngRoute = rawRoute?.map { LatLng(it.longitude, it.latitude) } ?: emptyList()
+            val latLngRoute = rawRoute?.map {
+                LatLng(
+                    latitude = it.latitude,
+                    longitude = it.longitude
+                )
+            } ?: emptyList()
 
             _uiState.update {
                 it.copy(
                     startPlace = start,
                     destinationPlace = destination,
                     routePoints = latLngRoute,
+                    remainingRoutePoints = latLngRoute,
                     isNavigating = latLngRoute.isNotEmpty(),
                     searchResults = emptyList()
                 )
@@ -108,13 +128,19 @@ class MapViewModel @Inject constructor(
     fun getRouteFromFavs(startPlace: Place, destination: Place) {
         viewModelScope.launch {
             val rawRoute = mapRepository.getRoute(startPlace, destination)
-            val latLngRoute = rawRoute?.map { LatLng(it.longitude, it.latitude) } ?: emptyList()
+            val latLngRoute = rawRoute?.map {
+                LatLng(
+                    latitude = it.latitude,
+                    longitude = it.longitude
+                )
+            } ?: emptyList()
 
             _uiState.update {
                 it.copy(
                     startPlace = startPlace,
                     destinationPlace = destination,
                     routePoints = latLngRoute,
+                    remainingRoutePoints = latLngRoute,
                     isNavigating = latLngRoute.isNotEmpty()
                 )
             }
@@ -126,12 +152,14 @@ class MapViewModel @Inject constructor(
      */
     fun cancelRoute(context: Context) {
         viewModelScope.launch {
+            arrivalReadingsInRange = 0
             mapRepository.stopLocationUpdates()
             mapRepository.stopCheckingDistanceToRoute(context)
             stopTrackingLocation()
             _uiState.update {
                 it.copy(
                     routePoints = emptyList(),
+                    remainingRoutePoints = emptyList(),
                     isNavigating = false,
                     startPlace = null,
                     destinationPlace = null
@@ -171,10 +199,53 @@ class MapViewModel @Inject constructor(
     }
     fun startTrackingLocation(){
         locationJob?.cancel()
+        arrivalReadingsInRange = 0
         locationJob = viewModelScope.launch {
             mapRepository.locationFlow.collect { point ->
-                _uiState.update {
-                    it.copy(userLocation = point)
+                var arrivalEvent: ArrivalEvent? = null
+                _uiState.update { currentState ->
+                    val destination = currentState.destinationPlace
+                    if (destination != null) {
+                        val distanceToDestination = MapsManager.calculateDistance(
+                            point,
+                            destination.point
+                        )
+                        arrivalReadingsInRange =
+                            if (distanceToDestination <= ARRIVAL_RADIUS_METERS) {
+                                arrivalReadingsInRange + 1
+                            } else {
+                                0
+                            }
+                        if (arrivalReadingsInRange >= REQUIRED_ARRIVAL_READINGS) {
+                            arrivalEvent = ArrivalEvent(
+                                startPlace = currentState.startPlace,
+                                destinationPlace = destination
+                            )
+                        }
+                    }
+                    val updatedRemainingRoute = RouteProgressCalculator.getRemainingRoute(
+                        userLocation = point,
+                        remainingRoute = currentState.remainingRoutePoints
+                    )
+                    if (arrivalEvent != null) {
+                        currentState.copy(
+                            userLocation = point,
+                            routePoints = emptyList(),
+                            remainingRoutePoints = emptyList(),
+                            isNavigating = false,
+                            startPlace = null,
+                            destinationPlace = null
+                        )
+                    } else {
+                        currentState.copy(
+                            userLocation = point,
+                            remainingRoutePoints = updatedRemainingRoute
+                        )
+                    }
+                }
+                arrivalEvent?.let { event ->
+                    _arrivalEvent.emit(event)
+                    stopTrackingLocation()
                 }
             }
         }

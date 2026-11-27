@@ -70,23 +70,14 @@ object MapsManager {
         if (route.isEmpty()){
             return
         }
-        val routeCoordinates = route.map { coordinate ->
-//            Point.fromLngLat(
-//                coordinate[0],
-//                coordinate[1]
-//            )
-            org.maplibre.geojson.Point.fromLngLat(
-                coordinate.longitude,
-                coordinate.latitude
-            )
-        }
-
-        val lineString = LineString.fromLngLats(routeCoordinates)
+        val routeFeature = createRouteFeature(
+            route = route
+        )
 
         // Fuente GeoJSON
         val geoJsonSource = GeoJsonSource(
             "route-source",
-            Feature.fromGeometry(lineString)
+            routeFeature
         )
 
         // Eliminar ruta anterior si existe
@@ -117,9 +108,16 @@ object MapsManager {
         }
     }
 
-    val endPoint = routeCoordinates.last()
+    val destinationCoordinate = route.last()
+
+    val destinationFeature = Feature.fromGeometry(
+        org.maplibre.geojson.Point.fromLngLat(
+            destinationCoordinate.longitude,
+            destinationCoordinate.latitude
+        )
+    )
     currentStyle.addSource(
-        GeoJsonSource("destination-source", Feature.fromGeometry(endPoint))
+        GeoJsonSource("destination-source", destinationFeature)
     )
 
     val symbolLayer = SymbolLayer("destination-layer", "destination-source").withProperties(
@@ -132,38 +130,6 @@ object MapsManager {
     currentStyle.addLayer(symbolLayer)
 
 }
-//    fun alignMapToRoute(googleMap: GoogleMap, route: List<LatLng>){
-//        val bearing = if (route.size >= 2){
-//            val startPoint = route[0]
-//            val endPoint = route[1]
-//            bearingBetweenLocations(startPoint, endPoint).toFloat()
-//        } else {
-//            0f
-//        }
-//        val cameraPosition = CameraPosition.Builder()
-//            .target(route.first())
-//            .zoom(18f)
-//            .bearing(bearing)
-//            .tilt(0f)
-//            .build()
-//        googleMap.animateCamera(CameraUpdateFactory.newCameraPosition(cameraPosition))
-//    }
-//    fun centerMapIntoLocation(googleMap: GoogleMap, initialPoint: LatLng) {
-//        val cameraPosition = CameraPosition.Builder()
-//            .target(initialPoint) // Sets the center of the map to Mountain View
-//            .zoom(17f)            // Sets the zoom
-//            .bearing(90f)         // Sets the orientation of the camera to east
-//            .tilt(30f)            // Sets the tilt of the camera to 30 degrees
-//            .build()
-//        googleMap.animateCamera(CameraUpdateFactory.newCameraPosition(cameraPosition), 500, null)
-//    }
-//    fun addMarkerToMap(googleMap: GoogleMap, initialPoint: LatLng, title: String = "No title") {
-//        googleMap.addMarker(
-//            MarkerOptions()
-//                .position(initialPoint)
-//                .title(title)
-//        )
-//    }
 fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
     if (route.isEmpty()) return
 
@@ -326,5 +292,27 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
         currentStyle.removeSource("route-source")
         currentStyle.removeLayer("destination-layer")
         currentStyle.removeSource("destination-source")
+    }
+
+    fun updateRouteOnMap(route: List<LatLng>, currentStyle: Style) {
+        if (route.size < 2) return
+
+        val source = currentStyle.getSourceAs<GeoJsonSource>("route-source")
+            ?: return
+
+        source.setGeoJson(createRouteFeature(route))
+    }
+
+    private fun createRouteFeature(route: List<LatLng>): Feature {
+        val routeCoordinates = route.map { routePoint ->
+            org.maplibre.geojson.Point.fromLngLat(
+                routePoint.longitude,
+                routePoint.latitude
+            )
+        }
+
+        val lineString = LineString.fromLngLats(routeCoordinates)
+
+        return Feature.fromGeometry(lineString)
     }
 }

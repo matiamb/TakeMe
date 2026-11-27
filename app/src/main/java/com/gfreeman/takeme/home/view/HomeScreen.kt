@@ -71,7 +71,8 @@ fun HomeScreen(
     mapViewModel: MapViewModel = hiltViewModel(),
     profileViewModel: ProfileViewModel = hiltViewModel(),
     onNavigateToWeather: (Point) -> Unit,
-    onLogoutClick: () -> Unit
+    onLogoutClick: () -> Unit,
+    onArrived: (Place?, Place) -> Unit
 ) {
     var selectedTab by remember { mutableStateOf(HomeTab.MAP) }
     val context = LocalContext.current
@@ -216,7 +217,8 @@ fun HomeScreen(
                                 onNavigateToWeather = onNavigateToWeather,
                                 onRequestPermission = {
                                     checkAndRequestPermissions()
-                                }
+                                },
+                                onArrived = onArrived
                             )
                         }
                         HomeTab.PROFILE -> {
