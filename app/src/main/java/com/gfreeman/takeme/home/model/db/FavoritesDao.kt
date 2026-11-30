@@ -15,7 +15,7 @@ interface FavoritesDao {
     fun getFavorites(): List<FavoriteRoute>
 
     @Insert
-    fun addFavorite(favorite: FavoriteRoute)
+    fun addFavorite(favorite: FavoriteRoute): Long
 
     @Delete
     fun deleteFavorite(favorite: FavoriteRoute)

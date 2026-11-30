@@ -40,8 +40,10 @@ class ArrivedToDestinationViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ArrivedToDestinationUiState())
     val uiState: StateFlow<ArrivedToDestinationUiState> = _uiState.asStateFlow()
+    private var savedFavoriteId: Int? = null
 
     fun setPlaces(start: Place?, finish: Place?) {
+        savedFavoriteId = null
         _uiState.update {
             it.copy(
                 startPlace = start,
@@ -66,7 +68,7 @@ class ArrivedToDestinationViewModel @Inject constructor(
         }
 
         // If toggling ON and startPlace has no name, show dialog first
-        if (newFavState && (currentStart.displayName.isEmpty() || _uiState.value.startPointNameInput.isEmpty())) {
+        if (newFavState) {
             _uiState.update { it.copy(showNameDialog = true, isFavorite = true) }
             return
         }
@@ -102,18 +104,22 @@ class ArrivedToDestinationViewModel @Inject constructor(
             if (isFav) {
                 val dateFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
                 val currentDate = dateFormat.format(Date())
-
-                val result = favoriteRepository.deleteFavoriteRoute(
+                val resultId = favoriteRepository.saveFavoriteRoute(
                     FavoriteRoute(
                         startPlace = start,
                         destinationPlace = finish,
                         date = currentDate
-                    ).id
+                    )
                 )
+                savedFavoriteId = resultId
                 // Save route to DB
                 _uiState.update { it.copy(userMessage = "Route saved to favorites!") }
             } else {
-                _uiState.update { it.copy(userMessage = "Route removed from favorites!") }
+                if (savedFavoriteId != null ){
+                    favoriteRepository.deleteFavoriteRoute(savedFavoriteId!!)
+                    savedFavoriteId = null
+                    _uiState.update { it.copy(userMessage = "Route removed from favorites!")}
+                }
             }
         }
     }

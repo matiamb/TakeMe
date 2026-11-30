@@ -36,6 +36,12 @@ class FavoriteRepositoryImpl @Inject constructor(
         favoritesDao.findFavById(id)
     }
 
+    override suspend fun saveFavoriteRoute(favoriteRoute: FavoriteRoute): Int =
+        withContext(ioDispatcher){
+            favoritesDao.addFavorite(favoriteRoute).toInt()
+        }
+
+
     private fun deleteFavorite(favorite: FavoriteRoute): ResultDBOperation = try {
         favoritesDao.deleteFavorite(favorite)
         ResultOk
