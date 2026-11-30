@@ -176,7 +176,11 @@ fun MapScreen(
                     navFabVisible = true
                 },
                 onWeatherFabClicked = {
-                    viewModel.onWeatherFabClicked()
+                    if (PermissionUtils.hasLocationPermission(context)){
+                        viewModel.onWeatherFabClicked()
+                    } else {
+                        onRequestPermission()
+                    }
                 },
                 onMyLocationClicked = {
                     if (PermissionUtils.hasLocationPermission(context)){
@@ -212,18 +216,31 @@ fun MapScreen(
                             map.setStyle("https://tiles.openfreemap.org/styles/liberty") { style ->
                                 mapLibreMap = map
                                 currentStyle = style
-
+                                val userLoc = uiState.userLocation
                                 // Enable location blue dot and pulse ring
                                 mapsManager.enableLocationComponent(map, style, context)
-                                map.cameraPosition = CameraPosition.Builder()
-                                    .target(
-                                        LatLng(
-                                            -31.4201,
-                                             -64.1888
+                                if (userLoc == null){
+                                    map.cameraPosition = CameraPosition.Builder()
+                                        .target(
+                                            LatLng(
+                                                0.0,
+                                                0.0
+                                            )
                                         )
-                                    )
-                                    .zoom(13.0)
-                                    .build()
+                                        .build()
+                                } else {
+                                    map.cameraPosition = CameraPosition.Builder()
+                                        .target(
+                                            LatLng(
+                                                userLoc.latitude,
+                                                userLoc.longitude
+                                            )
+                                        )
+                                        .zoom(15.0)
+                                        .build()
+                                    hasCenteredOnce = true
+                                }
+
                             }
                         }
                     }

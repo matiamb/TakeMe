@@ -65,6 +65,7 @@ dependencies {
     implementation(libs.converter.gson.v230)
     implementation(libs.gson)
     implementation(libs.play.services.location)
+    implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.androidx.navigation.fragment.ktx)
     implementation(libs.lottie)
     //implementation(libs.credentials)

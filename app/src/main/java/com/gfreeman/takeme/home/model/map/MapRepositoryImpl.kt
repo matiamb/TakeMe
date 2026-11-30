@@ -10,16 +10,21 @@ import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.Tasks.await
+import com.google.android.gms.tasks.CancellationTokenSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Implementation of MapRepository for location search and routing.
@@ -92,20 +97,30 @@ class MapRepositoryImpl @Inject constructor(
             )
         } ?: emptyList()
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @SuppressLint("MissingPermission")
     override suspend fun getCurrentPosition(): Point? =
-        withContext(ioDispatcher){
-            val client = fusedLocationClient ?: return@withContext null//?: Point(-31.4201, -64.1888)
-            return@withContext try {
-                val lastLocation = client.lastLocation
-                await(lastLocation)
-                val loc = lastLocation.result
+        withContext(ioDispatcher) {
+            val client = fusedLocationClient ?: return@withContext null
+            try {
+                val loc = client.lastLocation.await()
                 if (loc != null) {
                     Point(loc.latitude, loc.longitude)
                 } else {
-                    null
+                    val cancellationTokenSource = CancellationTokenSource()
+                    val freshLoc = withTimeoutOrNull(10_000L.milliseconds) {
+                        client.getCurrentLocation(
+                            Priority.PRIORITY_HIGH_ACCURACY,
+                            cancellationTokenSource.token
+                        ).await(cancellationTokenSource)
+                    }
+                    freshLoc?.let { Point(it.latitude, it.longitude) }
                 }
-            } catch (e: Exception) {
+            } catch (e: SecurityException) {
+                Log.w("MapRepositoryImpl", "Location permission missing", e)
+                null
+            } catch (e: ApiException) {
+                Log.w("MapRepositoryImpl", "Failed to obtain location from Play Services", e)
                 null
             }
         }
