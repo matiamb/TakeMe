@@ -98,17 +98,23 @@ class MapViewModel @Inject constructor(
      */
     fun selectDestination(destination: Place) {
         viewModelScope.launch {
-            val currentPos = mapRepository.getCurrentPosition()
-            val start = Place("MyPosition", currentPos ?: Point(-31.4201, -64.1888))
+            val currentPos = mapRepository.getCurrentPosition() ?: _uiState.value.userLocation
+            if (currentPos == null){
+                _uiState.update {
+                    it.copy(
+                        errorMessage = "Unable to get your current location. Check GPS and try again."
+                    )
+                }
+                return@launch
+            }
+            val start = Place("MyPosition", currentPos)
             val rawRoute = mapRepository.getRoute(start, destination)
-
             val latLngRoute = rawRoute?.map {
                 LatLng(
                     latitude = it.latitude,
                     longitude = it.longitude
                 )
             } ?: emptyList()
-
             _uiState.update {
                 it.copy(
                     startPlace = start,
@@ -188,7 +194,15 @@ class MapViewModel @Inject constructor(
     }
     fun onWeatherFabClicked(){
         viewModelScope.launch {
-            val currentPosition = mapRepository.getCurrentPosition() ?: Point(-31.4201, -64.1888)
+            val currentPosition = mapRepository.getCurrentPosition() ?: _uiState.value.userLocation
+            if (currentPosition == null){
+                _uiState.update {
+                    it.copy(
+                        errorMessage = "Unable to get your current location for weather. Check GPS and try again."
+                    )
+                }
+                return@launch
+            }
             _uiState.update {
                 it.copy(navigateToWeather = currentPosition)
             }
