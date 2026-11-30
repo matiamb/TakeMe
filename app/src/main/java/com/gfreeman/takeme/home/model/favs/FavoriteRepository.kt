@@ -13,6 +13,7 @@ interface FavoriteRepository {
     suspend fun getFavorites(): List<FavoriteRoute>
     suspend fun deleteFavoriteRoute(id: Int): ResultDBOperation
     suspend fun findFavById(id: Int): FavoriteRoute
+    suspend fun saveFavoriteRoute(favoriteRoute: FavoriteRoute): Int
 }
 
 sealed class ResultDBOperation
