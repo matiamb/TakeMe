@@ -6,8 +6,11 @@ import com.gfreeman.takeme.home.model.db.entities.FavoriteRoute
 import com.gfreeman.takeme.home.model.favs.FavoriteRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -34,28 +37,16 @@ class FavoritesViewModel @Inject constructor(
     private val repository: FavoriteRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(FavoritesUiState())
-    val uiState: StateFlow<FavoritesUiState> = _uiState.asStateFlow()
-
-    init {
-        loadFavorites()
-    }
-
-    /**
-     * Loads saved favorite routes from Repository asynchronously.
-     */
-    fun loadFavorites() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            val list = repository.getFavorites()
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    favorites = list
-                )
-            }
-        }
-    }
+    val uiState: StateFlow<FavoritesUiState> = repository.observeFavorites().map { favoriteRoutes ->
+        FavoritesUiState(
+            isLoading = false,
+            favorites = favoriteRoutes
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = FavoritesUiState(isLoading = true)
+    )
 
     /**
      * Deletes a favorite route from Repository and updates the UI state.
@@ -63,8 +54,6 @@ class FavoritesViewModel @Inject constructor(
     fun deleteFavoriteRoute(route: FavoriteRoute) {
         viewModelScope.launch {
             repository.deleteFavoriteRoute(route.id)
-            val updatedList = repository.getFavorites()
-            _uiState.update { it.copy(favorites = updatedList) }
         }
     }
 }

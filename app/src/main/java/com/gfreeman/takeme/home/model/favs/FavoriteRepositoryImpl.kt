@@ -4,6 +4,7 @@ import com.gfreeman.takeme.home.model.db.FavoritesDao
 import com.gfreeman.takeme.home.model.db.entities.FavoriteRoute
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -18,9 +19,8 @@ class FavoriteRepositoryImpl @Inject constructor(
     private val favoritesDao: FavoritesDao,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : FavoriteRepository {
-
-    override suspend fun getFavorites(): List<FavoriteRoute> = withContext(ioDispatcher) {
-        favoritesDao.getFavorites()
+    override fun observeFavorites(): Flow<List<FavoriteRoute>>{
+        return favoritesDao.observeFavorites()
     }
 
     override suspend fun deleteFavoriteRoute(id: Int): ResultDBOperation = withContext(ioDispatcher) {
