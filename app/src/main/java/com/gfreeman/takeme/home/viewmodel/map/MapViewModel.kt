@@ -33,7 +33,8 @@ data class MapUiState(
     val destinationPlace: Place? = null,
     val errorMessage: String? = null,
     val navigateToWeather: Point? = null,
-    val userLocation: Point? = null
+    val userLocation: Point? = null,
+    val selectedPoint: Point? = null
 )
 data class ArrivalEvent(
     val startPlace: Place?,
@@ -115,6 +116,14 @@ class MapViewModel @Inject constructor(
                     longitude = it.longitude
                 )
             } ?: emptyList()
+            if (latLngRoute.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        errorMessage = "Could not find a route to this location"
+                    )
+                }
+                return@launch
+            }
             _uiState.update {
                 it.copy(
                     startPlace = start,
@@ -122,7 +131,8 @@ class MapViewModel @Inject constructor(
                     routePoints = latLngRoute,
                     remainingRoutePoints = latLngRoute,
                     isNavigating = latLngRoute.isNotEmpty(),
-                    searchResults = emptyList()
+                    searchResults = emptyList(),
+                    selectedPoint = null
                 )
             }
         }
@@ -147,7 +157,8 @@ class MapViewModel @Inject constructor(
                     destinationPlace = destination,
                     routePoints = latLngRoute,
                     remainingRoutePoints = latLngRoute,
-                    isNavigating = latLngRoute.isNotEmpty()
+                    isNavigating = latLngRoute.isNotEmpty(),
+                    selectedPoint = null
                 )
             }
         }
@@ -168,7 +179,8 @@ class MapViewModel @Inject constructor(
                     remainingRoutePoints = emptyList(),
                     isNavigating = false,
                     startPlace = null,
-                    destinationPlace = null
+                    destinationPlace = null,
+                    selectedPoint = null
                 )
             }
         }
@@ -262,6 +274,37 @@ class MapViewModel @Inject constructor(
                     stopTrackingLocation()
                 }
             }
+        }
+    }
+    fun onMapTapped(point: Point){
+        val uiState = _uiState.value
+        if (uiState.isNavigating) return
+        if (uiState.searchResults.isNotEmpty()) {
+            _uiState.update {
+                it.copy(
+                    searchResults = emptyList()
+                )
+            }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                selectedPoint = point
+            )
+        }
+    }
+    fun clearSelectedPoint(){
+        _uiState.update {
+            it.copy(
+                selectedPoint = null
+            )
+        }
+    }
+    fun drawRouteToSelectedPoint(){
+        val selectedPoint = _uiState.value.selectedPoint
+        if (selectedPoint != null){
+            val place = Place("", selectedPoint)
+            selectDestination(place)
         }
     }
     private fun stopTrackingLocation(){
