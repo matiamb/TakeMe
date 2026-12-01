@@ -1,14 +1,9 @@
 package com.gfreeman.takeme.home.view.map
 
-import android.util.Log
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
@@ -23,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.visible
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -56,7 +50,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,6 +103,7 @@ fun MapScreen(
     }
     var hasCenteredOnce by remember { mutableStateOf(false) }
     var navFabVisible by remember { mutableStateOf(true) }
+    val focusManager = LocalFocusManager.current
     // Toast error observer
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { msg ->
@@ -165,6 +159,19 @@ fun MapScreen(
             onArrived(event.startPlace, event.destinationPlace)
         }
     }
+    LaunchedEffect(uiState.selectedPoint, currentStyle) {
+        val style = currentStyle ?: return@LaunchedEffect
+        val point = uiState.selectedPoint
+        if (point != null){
+            MapsManager.showSelectedPin(
+                point = LatLng(point.latitude, point.longitude),
+                style,
+                context
+            )
+        } else {
+            MapsManager.clearSelectedPin(style)
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -172,8 +179,12 @@ fun MapScreen(
             FabColumn(
                 uiState = uiState,
                 onCancelRoute = {
-                    viewModel.cancelRoute(context)
-                    navFabVisible = true
+                    if (uiState.isNavigating){
+                        viewModel.cancelRoute(context)
+                        navFabVisible = true
+                    } else {
+                        viewModel.clearSelectedPoint()
+                    }
                 },
                 onWeatherFabClicked = {
                     if (PermissionUtils.hasLocationPermission(context)){
@@ -246,7 +257,19 @@ fun MapScreen(
                     }
                 }
             )
-
+            // listener for taps on the map
+            DisposableEffect(mapLibreMap) {
+                val map = mapLibreMap ?: return@DisposableEffect onDispose {}
+                val listener = MapLibreMap.OnMapClickListener { latLng ->
+                    focusManager.clearFocus()
+                    viewModel.onMapTapped(Point(latLng.latitude, latLng.longitude))
+                    true
+                }
+                map.addOnMapClickListener(listener)
+                onDispose {
+                    map.removeOnMapClickListener(listener)
+                }
+            }
             // 2. Lifecycle Management for MapView
             DisposableEffect(lifecycleOwner, mapView) {
                 val observer = LifecycleEventObserver { _, event ->
@@ -294,6 +317,29 @@ fun MapScreen(
                 modifier = Modifier.padding(paddingValues)
             )
             AnimatedVisibility(
+                visible = !uiState.isNavigating && uiState.selectedPoint != null,
+                enter = fadeIn() + slideInVertically { it  },
+                exit = fadeOut() + slideOutVertically { it },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp)
+            ){
+                MapActionFab(
+                    text = "Directions",
+                    onClick = {
+                        if (PermissionUtils.hasLocationPermission(context)) {
+                            val point = uiState.selectedPoint
+                            if (point != null){
+                                navFabVisible = true
+                                viewModel.drawRouteToSelectedPoint()
+                            }
+                        } else {
+                            onRequestPermission()
+                        }
+                    }
+                )
+            }
+            AnimatedVisibility(
                 visible = uiState.isNavigating && navFabVisible,
                 enter = fadeIn() + slideInVertically { it  },
                 exit = fadeOut() + slideOutVertically { it },
@@ -301,8 +347,9 @@ fun MapScreen(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 16.dp)
             ){
-                StartNavigationFab(
-                    onStartNavigation = {
+                MapActionFab(
+                    text = "Start",
+                    onClick = {
                         viewModel.startTrackingLocation()
                         val map = mapLibreMap
                         val style = currentStyle
@@ -436,7 +483,7 @@ fun FabColumn(
             modifier = modifier
         ) {
             // Cancel Route FAB
-            if (uiState.isNavigating) {
+            if (uiState.isNavigating || uiState.selectedPoint != null) {
                 SmallFloatingActionButton(
                     onClick = onCancelRoute,
                     containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -472,21 +519,22 @@ fun FabColumn(
     }
 }
 @Composable
-fun StartNavigationFab(
-    onStartNavigation: () -> Unit,
+fun MapActionFab(
+    text: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ){
     ExtendedFloatingActionButton(
-        onClick = onStartNavigation,
+        onClick = onClick,
         icon = {
             Icon(
                 painterResource(R.drawable.ic_navigation_24),
-                contentDescription = "Start Navigation"
+                contentDescription = text
             )
         },
         text = {
             Text(
-                text = "Start"
+                text = text
             )
         },
         modifier = modifier

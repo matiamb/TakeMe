@@ -42,6 +42,9 @@ import kotlin.math.sqrt
 
 object MapsManager {
     private const val DISTANCE_TO_BE_OUT_OF_ROUTE = 100
+    private const val SELECTED_PIN_SOURCE_ID = "selected-pin-source"
+    private const val SELECTED_PIN_LAYER_ID = "selected-pin-layer"
+    private const val DESTINATION_ICON_ID = "destination-icon"
 //    private fun bearingBetweenLocations(latLng1: LatLng, latLng2: LatLng): Double {
 //        // Convert latitude and longitude to radians
 //        val lat1 = latLng1.latitude * PI / 180.0
@@ -100,13 +103,7 @@ object MapsManager {
 
         currentStyle.addLayer(lineLayer)
 
-    if (currentStyle.getImage("destination-icon") == null) {
-        ContextCompat.getDrawable(context, R.drawable.baseline_location_pin_24)?.let { drawable ->
-            val tinted = DrawableCompat.wrap(drawable).mutate()
-            DrawableCompat.setTint(tinted, "#FF504AD3".toColorInt())
-            currentStyle.addImage("destination-icon", tinted)
-        }
-    }
+    ensurePinIconLoaded(currentStyle, context)
 
     val destinationCoordinate = route.last()
 
@@ -121,7 +118,7 @@ object MapsManager {
     )
 
     val symbolLayer = SymbolLayer("destination-layer", "destination-source").withProperties(
-        PropertyFactory.iconImage("destination-icon"),
+        PropertyFactory.iconImage(DESTINATION_ICON_ID),
         PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
         PropertyFactory.iconSize(1.5f),
         PropertyFactory.iconAllowOverlap(true),
@@ -303,6 +300,30 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
         source.setGeoJson(createRouteFeature(route))
     }
 
+    fun showSelectedPin(point: LatLng, style: Style, context: Context){
+        ensurePinIconLoaded(style, context)
+        val feature = Feature.fromGeometry(
+            org.maplibre.geojson.Point.fromLngLat(point.longitude, point.latitude)
+        )
+        val existingSource = style.getSourceAs<GeoJsonSource>(SELECTED_PIN_SOURCE_ID)
+        if (existingSource != null) existingSource.setGeoJson(feature) else {
+            style.addSource(GeoJsonSource(SELECTED_PIN_SOURCE_ID, feature))
+            val symbolLayer = SymbolLayer(SELECTED_PIN_LAYER_ID, SELECTED_PIN_SOURCE_ID).withProperties(
+                PropertyFactory.iconImage(DESTINATION_ICON_ID),
+                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                PropertyFactory.iconSize(1.5f),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true)
+            )
+            style.addLayer(symbolLayer)
+        }
+    }
+
+    fun clearSelectedPin(style: Style){
+        style.removeLayer(SELECTED_PIN_LAYER_ID)
+        style.removeSource(SELECTED_PIN_SOURCE_ID)
+    }
+
     private fun createRouteFeature(route: List<LatLng>): Feature {
         val routeCoordinates = route.map { routePoint ->
             org.maplibre.geojson.Point.fromLngLat(
@@ -314,5 +335,14 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
         val lineString = LineString.fromLngLats(routeCoordinates)
 
         return Feature.fromGeometry(lineString)
+    }
+    private fun ensurePinIconLoaded(currentStyle: Style, context: Context){
+        if (currentStyle.getImage(DESTINATION_ICON_ID) == null) {
+            ContextCompat.getDrawable(context, R.drawable.baseline_location_pin_24)?.let { drawable ->
+                val tinted = DrawableCompat.wrap(drawable).mutate()
+                DrawableCompat.setTint(tinted, "#FF504AD3".toColorInt())
+                currentStyle.addImage(DESTINATION_ICON_ID, tinted)
+            }
+        }
     }
 }
