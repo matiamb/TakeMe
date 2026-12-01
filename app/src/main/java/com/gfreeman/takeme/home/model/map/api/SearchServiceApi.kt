@@ -11,7 +11,9 @@ interface SearchServiceApi {
     @GET("/search")
     suspend fun getPlacesFromSearch(
         @Query("q") placeToSearch: String,
-        @Query("format") format: String = "jsonv2"
+        @Query("format") format: String = "jsonv2",
+        @Query("viewbox") viewbox: String? = null,
+        @Query("bounded") bounded: Int? = null
     ): Response<List<PlaceSearchResponse>>
 
 }

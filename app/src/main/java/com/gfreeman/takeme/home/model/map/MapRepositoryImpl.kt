@@ -60,14 +60,29 @@ class MapRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getPlacesFromSearch(placeToSearch: String): List<Place> = withContext(ioDispatcher) {
+    override suspend fun getPlacesFromSearch(placeToSearch: String, nearLocation: Point?): List<Place> = withContext(ioDispatcher) {
         try {
-            ApiServiceProvider.searchServiceApi.getPlacesFromSearch(placeToSearch = placeToSearch)
+            val viewbox = nearLocation?.let { SearchLocationBias.buildViewbox(it) }
+            val bounded = if (viewbox != null) 0 else null
+
+            val searchResult = ApiServiceProvider.searchServiceApi.getPlacesFromSearch(
+                placeToSearch = placeToSearch,
+                viewbox = viewbox,
+                bounded = bounded
+            )
                 .body()?.map {
                     val convertedLong = it.long.toDouble()
                     val convertedLat = it.lat.toDouble()
-                    Place(displayName = it.displayName, point = Point(latitude = convertedLat, longitude = convertedLong))
+                    Place(
+                        displayName = it.displayName,
+                        point = Point(latitude = convertedLat, longitude = convertedLong)
+                    )
                 } ?: emptyList()
+            if (nearLocation != null) {
+                return@withContext  SearchLocationBias.sortByDistance(searchResult, nearLocation)
+            } else {
+                return@withContext searchResult
+            }
         } catch (e: Exception) {
             emptyList()
         }

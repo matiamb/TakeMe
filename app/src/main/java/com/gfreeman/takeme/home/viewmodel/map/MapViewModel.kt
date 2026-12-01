@@ -16,8 +16,10 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.geometry.LatLng
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Immutable UI State for the Map Screen.
@@ -75,7 +77,16 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isSearching = true, errorMessage = null) }
             try {
-                val results = mapRepository.getPlacesFromSearch(query)
+                val searchAnchor = _uiState.value.userLocation ?: withTimeoutOrNull(1_500L.milliseconds){
+                    mapRepository.getCurrentPosition()
+                }?.also { freshLocation ->
+                    _uiState.update {
+                        it.copy(
+                            userLocation = freshLocation
+                        )
+                    }
+                }
+                val results = mapRepository.getPlacesFromSearch(query, searchAnchor)
                 _uiState.update {
                     it.copy(
                         isSearching = false,
