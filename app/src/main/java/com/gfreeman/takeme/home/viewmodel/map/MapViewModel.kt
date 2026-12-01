@@ -303,7 +303,7 @@ class MapViewModel @Inject constructor(
     fun drawRouteToSelectedPoint(){
         val selectedPoint = _uiState.value.selectedPoint
         if (selectedPoint != null){
-            val place = Place("", selectedPoint)
+            val place = Place("Pinned location", selectedPoint)
             selectDestination(place)
         }
     }
