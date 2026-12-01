@@ -22,3 +22,7 @@ local.properties
 /daemon/8.7/registry.bin
 /daemon/8.7/registry.bin.lock
 /app/google-services.json
+*.apk
+*.aab
+/app/release/
+
