@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
  */
 interface MapRepository {
     val locationFlow: Flow<Point>
-    suspend fun getPlacesFromSearch(placeToSearch: String): List<Place>
+    suspend fun getPlacesFromSearch(placeToSearch: String, nearLocation: Point? = null): List<PlaceSearchResult>
     suspend fun getRoute(startPlace: Place, destination: Place): List<Point>?
     suspend fun getCurrentPosition(): Point?
     suspend fun initFusedLocationProviderClient()

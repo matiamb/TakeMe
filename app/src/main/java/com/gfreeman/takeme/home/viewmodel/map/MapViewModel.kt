@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gfreeman.takeme.home.model.map.MapRepository
 import com.gfreeman.takeme.home.model.map.Place
+import com.gfreeman.takeme.home.model.map.PlaceSearchResult
 import com.gfreeman.takeme.home.model.map.Point
 import com.gfreeman.takeme.home.view.map.MapsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,8 +17,10 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.geometry.LatLng
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Immutable UI State for the Map Screen.
@@ -25,7 +28,7 @@ import javax.inject.Inject
 data class MapUiState(
     val searchQuery: String = "",
     val isSearching: Boolean = false,
-    val searchResults: List<Place> = emptyList(),
+    val searchResults: List<PlaceSearchResult> = emptyList(),
     val routePoints: List<LatLng> = emptyList(),
     val remainingRoutePoints: List<LatLng> = emptyList(),
     val isNavigating: Boolean = false,
@@ -75,7 +78,16 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isSearching = true, errorMessage = null) }
             try {
-                val results = mapRepository.getPlacesFromSearch(query)
+                val searchAnchor = _uiState.value.userLocation ?: withTimeoutOrNull(1_500L.milliseconds){
+                    mapRepository.getCurrentPosition()
+                }?.also { freshLocation ->
+                    _uiState.update {
+                        it.copy(
+                            userLocation = freshLocation
+                        )
+                    }
+                }
+                val results = mapRepository.getPlacesFromSearch(query, searchAnchor)
                 _uiState.update {
                     it.copy(
                         isSearching = false,
