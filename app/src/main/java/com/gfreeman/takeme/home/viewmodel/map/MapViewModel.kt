@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gfreeman.takeme.home.model.map.MapRepository
 import com.gfreeman.takeme.home.model.map.Place
+import com.gfreeman.takeme.home.model.map.PlaceSearchResult
 import com.gfreeman.takeme.home.model.map.Point
 import com.gfreeman.takeme.home.view.map.MapsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,7 +28,7 @@ import kotlin.time.Duration.Companion.milliseconds
 data class MapUiState(
     val searchQuery: String = "",
     val isSearching: Boolean = false,
-    val searchResults: List<Place> = emptyList(),
+    val searchResults: List<PlaceSearchResult> = emptyList(),
     val routePoints: List<LatLng> = emptyList(),
     val remainingRoutePoints: List<LatLng> = emptyList(),
     val isNavigating: Boolean = false,

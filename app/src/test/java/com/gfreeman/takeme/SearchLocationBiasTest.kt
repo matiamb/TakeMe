@@ -1,6 +1,7 @@
 package com.gfreeman.takeme
 
 import com.gfreeman.takeme.home.model.map.Place
+import com.gfreeman.takeme.home.model.map.PlaceSearchResult
 import com.gfreeman.takeme.home.model.map.Point
 import com.gfreeman.takeme.home.model.map.SearchLocationBias
 import org.junit.Assert.assertEquals
@@ -71,7 +72,8 @@ class SearchLocationBiasTest {
             referencePoint = referencePoint
         )
 
-        assertEquals(listOf(nearPlace, mediumPlace, farPlace), result)
+        assertEquals(listOf(nearPlace, mediumPlace, farPlace), result.map { it.place })
+        assertTrue(result.all { it.distanceMeters != null })
     }
 
     @Test
@@ -81,6 +83,6 @@ class SearchLocationBiasTest {
             referencePoint = Point(latitude = -31.4201, longitude = -64.1888)
         )
 
-        assertEquals(emptyList<Place>(), result)
+        assertEquals(emptyList<PlaceSearchResult>(), result)
     }
 }

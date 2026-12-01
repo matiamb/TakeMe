@@ -19,9 +19,13 @@ object SearchLocationBias {
         val maxLon = (center.longitude + lonDelta).coerceIn(-180.0, 180.0)
         return String.format(Locale.US, "%.6f,%.6f,%.6f,%.6f", minLon, maxLat, maxLon, minLat)
     }
-    fun sortByDistance(places: List<Place>, referencePoint: Point): List<Place>{
-        return places.sortedBy { place ->
-            MapsManager.calculateDistance(referencePoint, place.point)
+    fun sortByDistance(places: List<Place>, referencePoint: Point): List<PlaceSearchResult>{
+        val placeSearchResult = places.map { place ->
+            PlaceSearchResult(
+                place,
+                MapsManager.calculateDistance(referencePoint, place.point)
+            )
         }
+        return placeSearchResult.sortedBy { it.distanceMeters }
     }
 }

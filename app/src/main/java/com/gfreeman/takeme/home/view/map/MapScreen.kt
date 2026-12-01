@@ -77,6 +77,8 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * MapScreen Composable using Material 3 Scaffold layout.
@@ -435,12 +437,12 @@ fun SearchBar(
                         .fillMaxWidth()
                         .height(240.dp)
                 ) {
-                    items(uiState.searchResults) { place ->
+                    items(uiState.searchResults) { result ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    onDestinationSelected(place)
+                                    onDestinationSelected(result.place)
                                     focusManager.clearFocus()
                                 }
                                 .padding(14.dp),
@@ -453,11 +455,20 @@ fun SearchBar(
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = place.displayName,
+                                text = result.place.displayName,
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
+                            result.distanceMeters?.let { meters ->
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = formatDistance(meters),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     }
@@ -539,4 +550,12 @@ fun MapActionFab(
         },
         modifier = modifier
     )
+}
+private fun formatDistance(distanceMeters: Double): String {
+    val roundedMeters = distanceMeters.roundToInt()
+    return when {
+        roundedMeters < 1000 -> "$roundedMeters m"
+        distanceMeters < 10_000.0 -> String.format(Locale.getDefault(), "%.1f km", distanceMeters / 1000.0)
+        else -> "${(distanceMeters / 1000.0).roundToInt()} km"
+    }
 }

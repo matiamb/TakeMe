@@ -60,7 +60,7 @@ class MapRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getPlacesFromSearch(placeToSearch: String, nearLocation: Point?): List<Place> = withContext(ioDispatcher) {
+    override suspend fun getPlacesFromSearch(placeToSearch: String, nearLocation: Point?): List<PlaceSearchResult> = withContext(ioDispatcher) {
         try {
             val viewbox = nearLocation?.let { SearchLocationBias.buildViewbox(it) }
             val bounded = if (viewbox != null) 0 else null
@@ -81,7 +81,9 @@ class MapRepositoryImpl @Inject constructor(
             if (nearLocation != null) {
                 return@withContext  SearchLocationBias.sortByDistance(searchResult, nearLocation)
             } else {
-                return@withContext searchResult
+                return@withContext searchResult.map { place -> PlaceSearchResult(
+                    place
+                ) }
             }
         } catch (e: Exception) {
             emptyList()
