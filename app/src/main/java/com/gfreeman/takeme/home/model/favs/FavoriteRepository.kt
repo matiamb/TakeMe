@@ -1,6 +1,7 @@
 package com.gfreeman.takeme.home.model.favs
 
 import com.gfreeman.takeme.home.model.db.entities.FavoriteRoute
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Clean Architecture Repository interface for Favorites.
@@ -10,7 +11,7 @@ import com.gfreeman.takeme.home.model.db.entities.FavoriteRoute
  * 2. Decoupling: ViewModel depends on an abstraction (interface), not a concrete DB implementation.
  */
 interface FavoriteRepository {
-    suspend fun getFavorites(): List<FavoriteRoute>
+    fun observeFavorites(): Flow<List<FavoriteRoute>>
     suspend fun deleteFavoriteRoute(id: Int): ResultDBOperation
     suspend fun findFavById(id: Int): FavoriteRoute
     suspend fun saveFavoriteRoute(favoriteRoute: FavoriteRoute): Int

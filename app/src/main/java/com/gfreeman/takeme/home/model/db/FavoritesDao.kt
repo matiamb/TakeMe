@@ -6,13 +6,14 @@ import androidx.room.Insert
 import androidx.room.Query
 import com.gfreeman.takeme.home.model.db.entities.FavoriteRoute
 import com.gfreeman.takeme.home.model.db.entities.TABLE_FAVORITE
+import kotlinx.coroutines.flow.Flow
 import org.w3c.dom.Text
 
 @Dao
 interface FavoritesDao {
 
     @Query("SELECT * FROM $TABLE_FAVORITE")
-    fun getFavorites(): List<FavoriteRoute>
+    fun observeFavorites(): Flow<List<FavoriteRoute>>
 
     @Insert
     fun addFavorite(favorite: FavoriteRoute): Long
