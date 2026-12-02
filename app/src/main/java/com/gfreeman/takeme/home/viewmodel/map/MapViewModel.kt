@@ -25,6 +25,10 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * Immutable UI State for the Map Screen.
  */
+enum class RouteLoadingSource{
+    SEARCH,
+    SELECTED_POINT
+}
 data class MapUiState(
     val searchQuery: String = "",
     val isSearching: Boolean = false,
@@ -37,8 +41,12 @@ data class MapUiState(
     val errorMessage: String? = null,
     val navigateToWeather: Point? = null,
     val userLocation: Point? = null,
-    val selectedPoint: Point? = null
-)
+    val selectedPoint: Point? = null,
+    val routeLoadingSource: RouteLoadingSource? = null
+){
+    val isLoadingRoute: Boolean
+        get() = routeLoadingSource != null
+}
 data class ArrivalEvent(
     val startPlace: Place?,
     val destinationPlace: Place
@@ -58,6 +66,7 @@ class MapViewModel @Inject constructor(
     val arrivalEvent = _arrivalEvent.asSharedFlow()
 
     private var locationJob: Job? = null
+    private var routeJob: Job? = null
     private var arrivalReadingsInRange = 0
     private companion object {
         const val ARRIVAL_RADIUS_METERS = 50.0
@@ -110,46 +119,8 @@ class MapViewModel @Inject constructor(
      * Fetches route coordinates for a selected destination Place.
      */
     fun selectDestination(destination: Place) {
-        viewModelScope.launch {
-            val currentPos = mapRepository.getCurrentPosition() ?: _uiState.value.userLocation
-            if (currentPos == null){
-                _uiState.update {
-                    it.copy(
-                        errorMessage = "Unable to get your current location. Check GPS and try again."
-                    )
-                }
-                return@launch
-            }
-            val start = Place("MyPosition", currentPos)
-            val rawRoute = mapRepository.getRoute(start, destination)
-            val latLngRoute = rawRoute?.map {
-                LatLng(
-                    latitude = it.latitude,
-                    longitude = it.longitude
-                )
-            } ?: emptyList()
-            if (latLngRoute.isEmpty()) {
-                _uiState.update {
-                    it.copy(
-                        errorMessage = "Could not find a route to this location"
-                    )
-                }
-                return@launch
-            }
-            _uiState.update {
-                it.copy(
-                    startPlace = start,
-                    destinationPlace = destination,
-                    routePoints = latLngRoute,
-                    remainingRoutePoints = latLngRoute,
-                    isNavigating = latLngRoute.isNotEmpty(),
-                    searchResults = emptyList(),
-                    selectedPoint = null
-                )
-            }
-        }
+        loadRoute(destination = destination, RouteLoadingSource.SEARCH)
     }
-
     /**
      * Fetches route from pre-defined favorite places.
      */
@@ -185,6 +156,7 @@ class MapViewModel @Inject constructor(
             mapRepository.stopLocationUpdates()
             mapRepository.stopCheckingDistanceToRoute(context)
             stopTrackingLocation()
+            routeJob?.cancel()
             _uiState.update {
                 it.copy(
                     routePoints = emptyList(),
@@ -192,7 +164,8 @@ class MapViewModel @Inject constructor(
                     isNavigating = false,
                     startPlace = null,
                     destinationPlace = null,
-                    selectedPoint = null
+                    selectedPoint = null,
+                    routeLoadingSource = null
                 )
             }
         }
@@ -290,7 +263,7 @@ class MapViewModel @Inject constructor(
     }
     fun onMapTapped(point: Point){
         val uiState = _uiState.value
-        if (uiState.isNavigating) return
+        if (uiState.isNavigating || uiState.isLoadingRoute) return
         if (uiState.searchResults.isNotEmpty()) {
             _uiState.update {
                 it.copy(
@@ -306,9 +279,11 @@ class MapViewModel @Inject constructor(
         }
     }
     fun clearSelectedPoint(){
+        routeJob?.cancel()
         _uiState.update {
             it.copy(
-                selectedPoint = null
+                selectedPoint = null,
+                routeLoadingSource = null
             )
         }
     }
@@ -316,12 +291,73 @@ class MapViewModel @Inject constructor(
         val selectedPoint = _uiState.value.selectedPoint
         if (selectedPoint != null){
             val place = Place("Pinned location", selectedPoint)
-            selectDestination(place)
+            loadRoute(place, RouteLoadingSource.SELECTED_POINT)
         }
     }
     private fun stopTrackingLocation(){
         locationJob?.cancel()
         locationJob = null
+    }
+    private fun loadRoute(destination: Place, source: RouteLoadingSource){
+        if (routeJob?.isActive == true)  return
+
+        routeJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    selectedPoint = if (source == RouteLoadingSource.SEARCH) null else it.selectedPoint,
+                    errorMessage = null,
+                    routeLoadingSource = source
+                )
+            }
+            try {
+                val currentPos = mapRepository.getCurrentPosition() ?: _uiState.value.userLocation
+                if (currentPos == null){
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = "Unable to get your current location. Check GPS and try again."
+                        )
+                    }
+                    return@launch
+                }
+                val start = Place("MyPosition", currentPos)
+                val rawRoute = mapRepository.getRoute(start, destination)
+                val latLngRoute = rawRoute?.map {
+                    LatLng(
+                        latitude = it.latitude,
+                        longitude = it.longitude
+                    )
+                } ?: emptyList()
+                if (latLngRoute.isEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = "Could not find a route to this location"
+                        )
+                    }
+                    return@launch
+                }
+
+                _uiState.update {
+                    it.copy(
+                        startPlace = start,
+                        destinationPlace = destination,
+                        routePoints = latLngRoute,
+                        remainingRoutePoints = latLngRoute,
+                        isNavigating = latLngRoute.isNotEmpty(),
+                        searchResults = emptyList(),
+                        selectedPoint = null,
+                        routeLoadingSource = null
+                    )
+                }
+            } finally {
+                _uiState.update {
+                    if (it.routeLoadingSource == source) {
+                        it.copy(routeLoadingSource = null)
+                    } else {
+                        it
+                    }
+                }
+            }
+        }
     }
     init {
         getCurrentPosition()

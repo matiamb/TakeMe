@@ -69,6 +69,7 @@ import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.Point
 import com.gfreeman.takeme.home.viewmodel.map.MapUiState
 import com.gfreeman.takeme.home.viewmodel.map.MapViewModel
+import com.gfreeman.takeme.home.viewmodel.map.RouteLoadingSource
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -338,7 +339,8 @@ fun MapScreen(
                         } else {
                             onRequestPermission()
                         }
-                    }
+                    },
+                    isLoading = uiState.routeLoadingSource == RouteLoadingSource.SELECTED_POINT
                 )
             }
             AnimatedVisibility(
@@ -388,7 +390,7 @@ fun SearchBar(
             },
             placeholder = { Text("Search places or destination...") },
             leadingIcon = {
-                if (uiState.isSearching) {
+                if (uiState.isSearching || uiState.routeLoadingSource == RouteLoadingSource.SEARCH) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                 } else {
                     Icon(
@@ -421,7 +423,7 @@ fun SearchBar(
 
         // Search Results Dropdown List
         AnimatedVisibility(
-            visible = uiState.searchResults.isNotEmpty(),
+            visible = uiState.searchResults.isNotEmpty() && !uiState.isLoadingRoute,
             enter = fadeIn(),
             exit = fadeOut()
         ) {
@@ -441,7 +443,7 @@ fun SearchBar(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .clickable(enabled = !uiState.isLoadingRoute) {
                                     onDestinationSelected(result.place)
                                     focusManager.clearFocus()
                                 }
@@ -533,15 +535,23 @@ fun FabColumn(
 fun MapActionFab(
     text: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLoading: Boolean = false
 ){
     ExtendedFloatingActionButton(
-        onClick = onClick,
+        onClick = { if (!isLoading) onClick() },
+        expanded = !isLoading,
         icon = {
-            Icon(
-                painterResource(R.drawable.ic_navigation_24),
-                contentDescription = text
-            )
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp)
+                )
+            } else {
+                Icon(
+                    painterResource(R.drawable.ic_navigation_24),
+                    contentDescription = text
+                )
+            }
         },
         text = {
             Text(
