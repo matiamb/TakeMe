@@ -133,7 +133,13 @@ class MapViewModel @Inject constructor(
      * Fetches route from pre-defined favorite places.
      */
     fun getRouteFromFavs(startPlace: Place, destination: Place) {
-        viewModelScope.launch {
+        routeJob?.cancel()
+        routeJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    errorMessage = null
+                )
+            }
             val rawRoute = mapRepository.getRoute(startPlace, destination)
             val latLngRoute = rawRoute?.map {
                 LatLng(
@@ -142,13 +148,23 @@ class MapViewModel @Inject constructor(
                 )
             } ?: emptyList()
 
+            if (latLngRoute.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        errorMessage = "Could not load favorite route. Please try again."
+                    )
+                }
+                return@launch
+            }
+
             _uiState.update {
                 it.copy(
                     startPlace = startPlace,
                     destinationPlace = destination,
                     routePoints = latLngRoute,
                     remainingRoutePoints = latLngRoute,
-                    isNavigating = latLngRoute.isNotEmpty(),
+                    isNavigating = true,
+                    searchResults = emptyList(),
                     selectedPoint = null
                 )
             }
