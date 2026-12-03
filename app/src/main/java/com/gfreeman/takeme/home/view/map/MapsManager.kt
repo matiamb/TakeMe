@@ -3,9 +3,8 @@ package com.gfreeman.takeme.home.view.map
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.util.Log
-import androidx.annotation.RequiresPermission
-import androidx.compose.material3.MaterialTheme
+import android.location.Location
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.toColorInt
@@ -33,7 +32,6 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.LineString
-import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.pow
@@ -225,6 +223,7 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
                 val activationOptions = LocationComponentActivationOptions
                     .builder(context, style)
                     .locationComponentOptions(options)
+                    .useDefaultLocationEngine(false)
                     .build()
 
                 locationComponent.activateLocationComponent(activationOptions)
@@ -237,35 +236,35 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
             e.printStackTrace()
         }
     }
-    fun centerOnUserLocation(
-        map: MapLibreMap,
-        fallbackLocation: Point?,
-        context: Context
-    ): Boolean {
-        if (!PermissionUtils.hasLocationPermission(context)){
-            return false
-        }
+    fun updateLocationPuck(map: MapLibreMap, style: Style, location: Point, context: Context){
+        if (!PermissionUtils.hasLocationPermission(context)) return
         val locationComponent = map.locationComponent
-        val liveLocation = if (locationComponent.isLocationComponentActivated){
-            locationComponent.lastKnownLocation
-        } else { null }
-        val target = when{
-            liveLocation != null -> {
-                LatLng(liveLocation.latitude, liveLocation.longitude)
-            }
-            fallbackLocation != null -> {
-                LatLng(fallbackLocation.latitude, fallbackLocation.longitude)
-            }
-            else -> {
-                return false
-            }
+        if (!locationComponent.isLocationComponentActivated) enableLocationComponent(
+            map,
+            style,
+            context
+        )
+        val locationObject = Location("fused")
+        locationObject.latitude = location.latitude
+        locationObject.longitude = location.longitude
+        locationObject.time = System.currentTimeMillis()
+        locationObject.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        if (locationComponent.isLocationComponentActivated){
+            locationComponent.forceLocationUpdate(locationObject)
         }
-        if (locationComponent.isLocationComponentActivated && liveLocation != null){
+    }
+    fun centerOnFreshLocation(
+        map: MapLibreMap,
+        style: Style,
+        location: Point,
+        context: Context,
+        enableTracking: Boolean = false
+    ) {
+        updateLocationPuck(map = map, style, location, context)
+        val locationComponent = map.locationComponent
+        if (locationComponent.isLocationComponentActivated && enableTracking){
             if (locationComponent.cameraMode == CameraMode.TRACKING){
-                locationComponent.zoomWhileTracking(
-                    15.5,
-                    600L
-                )
+                locationComponent.zoomWhileTracking(15.5, 600L)
             } else {
                 locationComponent.setCameraMode(
                     CameraMode.TRACKING,
@@ -275,14 +274,19 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
                     null,
                     null
                 )
+                updateLocationPuck(map, style, location, context)
             }
-        } else {
+        } else{
+            if (locationComponent.isLocationComponentActivated){
+                locationComponent.cameraMode = CameraMode.NONE
+
+            }
             map.animateCamera(
-                CameraUpdateFactory.newLatLngZoom(target, 15.5),
+                CameraUpdateFactory.newLatLngZoom(
+                    LatLng(location.latitude, location.longitude), 15.5),
                 600
             )
         }
-        return true
     }
     fun clearRoute(currentStyle: Style){
         currentStyle.removeLayer("route-layer")

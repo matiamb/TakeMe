@@ -64,6 +64,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.Point
@@ -144,6 +148,9 @@ fun MapScreen(
         val map = mapLibreMap
         val style = currentStyle
         val userLoc = uiState.userLocation
+        if(map != null && style != null && userLoc != null) {
+            mapsManager.updateLocationPuck(map, style, userLoc, context)
+        }
         if (map != null && style != null && uiState.routePoints.isEmpty() && !hasCenteredOnce) {
             mapsManager.enableLocationComponent(map, style, context)
             if (userLoc != null) {
@@ -160,6 +167,17 @@ fun MapScreen(
     LaunchedEffect(viewModel) {
         viewModel.arrivalEvent.collect { event ->
             onArrived(event.startPlace, event.destinationPlace)
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.centerOnLocationEvent.collect { event ->
+            val map = mapLibreMap
+            val style = currentStyle
+            if (map != null && style != null){
+                mapsManager.centerOnFreshLocation(map, style, event.point, context,
+                    event.enableTracking)
+                hasCenteredOnce = true
+            }
         }
     }
     LaunchedEffect(uiState.selectedPoint, currentStyle) {
@@ -198,18 +216,7 @@ fun MapScreen(
                 },
                 onMyLocationClicked = {
                     if (PermissionUtils.hasLocationPermission(context)){
-                        val map = mapLibreMap
-                        val style = currentStyle
-                        val centerOnLocation = map != null && style != null && mapsManager.centerOnUserLocation(
-                            map = map,
-                            fallbackLocation = uiState.userLocation,
-                            context = context
-                        )
-                        if (!centerOnLocation){
-                            Toast.makeText(context, "Waiting for current location...", Toast.
-                            LENGTH_SHORT).show()
-                            viewModel.getCurrentPosition()
-                        }
+                        viewModel.onCenterLocationClicked()
                     } else {
                         onRequestPermission()
                     }
@@ -357,8 +364,15 @@ fun MapScreen(
                         viewModel.startTrackingLocation()
                         val map = mapLibreMap
                         val style = currentStyle
-                        if (map != null && style != null){
-                            MapsManager.centerOnUserLocation(map, uiState.userLocation, context)
+                        val userLoc = uiState.userLocation
+                        if (map != null && style != null && userLoc != null){
+                            MapsManager.centerOnFreshLocation(
+                                map,
+                                style,
+                                userLoc,
+                                context,
+                                enableTracking = true
+                            )
                         }
                         navFabVisible = false
                     }
@@ -509,12 +523,24 @@ fun FabColumn(
                 }
             }
             SmallFloatingActionButton(
-                onClick = onMyLocationClicked,
+                onClick = { if (!uiState.isCenteringLocation) onMyLocationClicked() },
             ) {
-                Icon(
-                    painterResource(R.drawable.ic_my_location_24),
-                    contentDescription = "My location"
-                )
+                if (uiState.isCenteringLocation){
+                    val composition by rememberLottieComposition(
+                        LottieCompositionSpec.RawRes(R.raw.location_loading)
+                    )
+                    LottieAnimation(
+                        composition = composition,
+                        iterations = LottieConstants.IterateForever,
+                        modifier = Modifier
+                            .size(36.dp)
+                    )
+                } else{
+                    Icon(
+                        painterResource(R.drawable.ic_my_location_24),
+                        contentDescription = "My location"
+                    )
+                }
             }
 
             // Weather Forecast FAB

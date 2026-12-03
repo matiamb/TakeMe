@@ -11,6 +11,7 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,6 +27,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
+private const val DEFAULT_MAX_LOCATION_AGE_MILLIS = 15_000L
+private const val LOCATION_TIMEOUT_MILLIS = 10_000L
 /**
  * Implementation of MapRepository for location search and routing.
  */
@@ -116,23 +119,34 @@ class MapRepositoryImpl @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @SuppressLint("MissingPermission")
-    override suspend fun getCurrentPosition(): Point? =
+    override suspend fun getCurrentPosition(forceFresh: Boolean): Point? =
         withContext(ioDispatcher) {
             val client = fusedLocationClient ?: return@withContext null
             try {
-                val loc = client.lastLocation.await()
-                if (loc != null) {
-                    Point(loc.latitude, loc.longitude)
-                } else {
-                    val cancellationTokenSource = CancellationTokenSource()
-                    val freshLoc = withTimeoutOrNull(10_000L.milliseconds) {
-                        client.getCurrentLocation(
-                            Priority.PRIORITY_HIGH_ACCURACY,
-                            cancellationTokenSource.token
-                        ).await(cancellationTokenSource)
-                    }
-                    freshLoc?.let { Point(it.latitude, it.longitude) }
+                val loc = CurrentLocationRequest.Builder()
+                    .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+                    .setMaxUpdateAgeMillis(if (forceFresh) 0L else DEFAULT_MAX_LOCATION_AGE_MILLIS)
+                    .setDurationMillis(LOCATION_TIMEOUT_MILLIS)
+                    .build()
+                val cancellationTokenSource = CancellationTokenSource()
+                val freshLoc = withTimeoutOrNull(10_000L.milliseconds) {
+                    client.getCurrentLocation(
+                        loc,
+                        cancellationTokenSource.token
+                    ).await(cancellationTokenSource)
                 }
+                when{
+                    freshLoc != null -> {
+                        return@withContext  Point(freshLoc.latitude, freshLoc.longitude)
+                    }
+                    !forceFresh -> {
+                        return@withContext client.lastLocation.await()?.let { Point(it.latitude, it.longitude) }
+                    }
+                    else -> {
+                        return@withContext null
+                    }
+                }
+                //freshLoc?.let { Point(it.latitude, it.longitude) }
             } catch (e: SecurityException) {
                 Log.w("MapRepositoryImpl", "Location permission missing", e)
                 null
