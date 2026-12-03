@@ -10,7 +10,6 @@ import com.gfreeman.takeme.home.model.map.Point
 import com.gfreeman.takeme.home.view.map.MapsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -401,6 +400,7 @@ class MapViewModel @Inject constructor(
                         startPlace = start,
                         destinationPlace = destination,
                         routePoints = latLngRoute,
+                        userLocation = currentPos,
                         remainingRoutePoints = latLngRoute,
                         isNavigating = latLngRoute.isNotEmpty(),
                         searchResults = emptyList(),

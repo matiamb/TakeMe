@@ -364,8 +364,15 @@ fun MapScreen(
                         viewModel.startTrackingLocation()
                         val map = mapLibreMap
                         val style = currentStyle
-                        if (map != null && style != null){
-                            MapsManager.centerOnUserLocation(map, uiState.userLocation, context)
+                        val userLoc = uiState.userLocation
+                        if (map != null && style != null && userLoc != null){
+                            MapsManager.centerOnFreshLocation(
+                                map,
+                                style,
+                                userLoc,
+                                context,
+                                enableTracking = true
+                            )
                         }
                         navFabVisible = false
                     }
