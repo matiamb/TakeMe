@@ -13,7 +13,7 @@ interface MapRepository {
     val locationFlow: Flow<Point>
     suspend fun getPlacesFromSearch(placeToSearch: String, nearLocation: Point? = null): List<PlaceSearchResult>
     suspend fun getRoute(startPlace: Place, destination: Place): List<Point>?
-    suspend fun getCurrentPosition(): Point?
+    suspend fun getCurrentPosition(forceFresh: Boolean = false): Point?
     suspend fun initFusedLocationProviderClient()
     suspend fun startLocationUpdates()
     suspend fun stopLocationUpdates()

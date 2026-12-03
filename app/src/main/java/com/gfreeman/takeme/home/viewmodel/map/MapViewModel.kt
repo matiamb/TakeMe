@@ -10,6 +10,7 @@ import com.gfreeman.takeme.home.model.map.Point
 import com.gfreeman.takeme.home.view.map.MapsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,7 +43,8 @@ data class MapUiState(
     val navigateToWeather: Point? = null,
     val userLocation: Point? = null,
     val selectedPoint: Point? = null,
-    val routeLoadingSource: RouteLoadingSource? = null
+    val routeLoadingSource: RouteLoadingSource? = null,
+    val isCenteringLocation: Boolean = false
 ){
     val isLoadingRoute: Boolean
         get() = routeLoadingSource != null
@@ -50,6 +52,10 @@ data class MapUiState(
 data class ArrivalEvent(
     val startPlace: Place?,
     val destinationPlace: Place
+)
+data class CenterLocationEvent(
+    val point: Point,
+    val enableTracking: Boolean
 )
 
 /**
@@ -64,9 +70,12 @@ class MapViewModel @Inject constructor(
     val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
     private val _arrivalEvent = MutableSharedFlow<ArrivalEvent>()
     val arrivalEvent = _arrivalEvent.asSharedFlow()
+    private val _centerOnLocationEvent = MutableSharedFlow<CenterLocationEvent>()
+    val centerOnLocationEvent = _centerOnLocationEvent.asSharedFlow()
 
     private var locationJob: Job? = null
     private var routeJob: Job? = null
+    private var centerLocationJob: Job? = null
     private var arrivalReadingsInRange = 0
     private companion object {
         const val ARRIVAL_RADIUS_METERS = 50.0
@@ -294,12 +303,63 @@ class MapViewModel @Inject constructor(
             loadRoute(place, RouteLoadingSource.SELECTED_POINT)
         }
     }
+    fun onCenterLocationClicked(){
+        val currentLocation = _uiState.value.userLocation
+        if (locationJob?.isActive == true && currentLocation != null ) {
+            viewModelScope.launch {
+                _centerOnLocationEvent.emit(
+                    CenterLocationEvent(point = currentLocation, enableTracking = true)
+                )
+            }
+            return
+        }
+        if (centerLocationJob?.isActive == true) return
+        centerLocationJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isCenteringLocation = true,
+                    errorMessage = null
+                )
+            }
+            try {
+                val freshLocation = mapRepository.getCurrentPosition(forceFresh = true)
+                if (freshLocation != null){
+                    _uiState.update {
+                        it.copy(
+                            userLocation = freshLocation,
+                            isCenteringLocation = false,
+                            errorMessage = null
+                        )
+                    }
+                    _centerOnLocationEvent.emit(
+                        CenterLocationEvent(
+                            Point(freshLocation.latitude, freshLocation.longitude),
+                            false
+                        )
+                    )
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isCenteringLocation = false,
+                            errorMessage = "Unable to get your current location. Check GPS and try again."
+                        )
+                    }
+                }
+            } finally {
+                _uiState.update {
+                    it.copy(
+                        isCenteringLocation = false
+                    )
+                }
+            }
+        }
+    }
     private fun stopTrackingLocation(){
         locationJob?.cancel()
         locationJob = null
     }
     private fun loadRoute(destination: Place, source: RouteLoadingSource){
-        if (routeJob?.isActive == true)  return
+        if (routeJob?.isActive == true) return
 
         routeJob = viewModelScope.launch {
             _uiState.update {
