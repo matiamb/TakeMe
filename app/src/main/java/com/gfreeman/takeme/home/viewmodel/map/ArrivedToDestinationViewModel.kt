@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gfreeman.takeme.home.model.db.entities.FavoriteRoute
 import com.gfreeman.takeme.home.model.favs.FavoriteRepository
-import com.gfreeman.takeme.home.model.favs.ResultOk
 import com.gfreeman.takeme.home.model.map.Place
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +25,7 @@ data class ArrivedToDestinationUiState(
     val isFavorite: Boolean = false,
     val showNameDialog: Boolean = false,
     val startPointNameInput: String = "",
+    val destinationNameInput: String = "",
     val userMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -48,7 +48,8 @@ class ArrivedToDestinationViewModel @Inject constructor(
             it.copy(
                 startPlace = start,
                 finishPlace = finish,
-                startPointNameInput = start?.displayName ?: ""
+                startPointNameInput = "",
+                destinationNameInput = ""
             )
         }
     }
@@ -67,9 +68,14 @@ class ArrivedToDestinationViewModel @Inject constructor(
             return
         }
 
-        // If toggling ON and startPlace has no name, show dialog first
         if (newFavState) {
-            _uiState.update { it.copy(showNameDialog = true, isFavorite = true) }
+            _uiState.update {
+                it.copy(
+                    showNameDialog = true,
+                    startPointNameInput = "",
+                    destinationNameInput = ""
+                )
+            }
             return
         }
 
@@ -78,21 +84,29 @@ class ArrivedToDestinationViewModel @Inject constructor(
     }
 
     fun saveFavoriteWithCustomName() {
-        val customName = _uiState.value.startPointNameInput.trim()
+        val customStartName = _uiState.value.startPointNameInput.trim()
+        val customFinishName = _uiState.value.destinationNameInput.trim()
         val currentStart = _uiState.value.startPlace
         val currentFinish = _uiState.value.finishPlace
 
         if (currentStart == null || currentFinish == null) return
 
-        val updatedStart = currentStart.copy(displayName = customName)
+        val updatedStart = currentStart.copy(
+            displayName = customStartName.ifEmpty { currentStart.displayName }
+        )
+        val updatedFinish = currentFinish.copy(
+            displayName = customFinishName.ifEmpty { currentFinish.displayName }
+        )
+
         _uiState.update {
             it.copy(
                 startPlace = updatedStart,
+                finishPlace = updatedFinish,
                 showNameDialog = false,
                 isFavorite = true
             )
         }
-        saveOrDeleteFavorite(updatedStart, currentFinish, true)
+        saveOrDeleteFavorite(updatedStart, updatedFinish, true)
     }
 
     fun dismissDialog() {
@@ -115,16 +129,18 @@ class ArrivedToDestinationViewModel @Inject constructor(
                 // Save route to DB
                 _uiState.update { it.copy(userMessage = "Route saved to favorites!") }
             } else {
-                if (savedFavoriteId != null ){
+                if (savedFavoriteId != null) {
                     favoriteRepository.deleteFavoriteRoute(savedFavoriteId!!)
                     savedFavoriteId = null
-                    _uiState.update { it.copy(userMessage = "Route removed from favorites!")}
+                    _uiState.update { it.copy(userMessage = "Route removed from favorites!") }
                 }
             }
         }
     }
-
     fun clearMessages() {
         _uiState.update { it.copy(userMessage = null, errorMessage = null) }
+    }
+    fun onDestinationNameChanged(name: String) {
+        _uiState.update { it.copy(destinationNameInput = name) }
     }
 }

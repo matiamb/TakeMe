@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,6 +46,7 @@ import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.map.Place
+import com.gfreeman.takeme.home.viewmodel.map.ArrivedToDestinationUiState
 import com.gfreeman.takeme.home.viewmodel.map.ArrivedToDestinationViewModel
 
 /**
@@ -71,30 +74,17 @@ fun ArrivedToDestinationScreen(
         }
     }
 
-    // Compose AlertDialog for entering custom starting point name
     if (uiState.showNameDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissDialog() },
-            title = { Text("Enter Starting Point Name") },
-            text = {
-                OutlinedTextField(
-                    value = uiState.startPointNameInput,
-                    onValueChange = { viewModel.onStartPointNameChanged(it) },
-                    label = { Text("Starting Place Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+        SaveFavoriteDialog(
+            onDismissDialog = { viewModel.dismissDialog() },
+            onSaveFavorite = { viewModel.saveFavoriteWithCustomName() },
+            onStartNameChanged = { startInput ->
+                viewModel.onStartPointNameChanged(startInput)
             },
-            confirmButton = {
-                TextButton(onClick = { viewModel.saveFavoriteWithCustomName() }) {
-                    Text("Save")
-                }
+            onFinishNameChanged = {finishInput ->
+                viewModel.onDestinationNameChanged(finishInput)
             },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissDialog() }) {
-                    Text("Cancel")
-                }
-            }
+            uiState = uiState
         )
     }
 
@@ -215,3 +205,69 @@ fun ArrivedRouteCard(
         }
     }
 }
+@Composable
+fun SaveFavoriteDialog(
+    onDismissDialog: () -> Unit,
+    onSaveFavorite: () -> Unit,
+    onStartNameChanged: (String) -> Unit,
+    onFinishNameChanged: (String) -> Unit,
+    uiState: ArrivedToDestinationUiState
+){
+    AlertDialog(
+        onDismissRequest = onDismissDialog,
+        title = { Text("Name Favorite Route") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = uiState.startPointNameInput,
+                    onValueChange = { onStartNameChanged(it) },
+                    label = { Text("Starting Place Name") },
+                    placeholder = {
+                        Text(
+                            text = uiState.startPlace?.displayName ?: ""
+                        )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = uiState.destinationNameInput,
+                    onValueChange = { onFinishNameChanged(it) },
+                    label = { Text("Destination Place Name") },
+                    placeholder = {
+                        Text(
+                            text = formatPlaceInput(uiState.finishPlace?.displayName),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+        },
+        confirmButton = {
+            TextButton(onClick = onSaveFavorite) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissDialog) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+private fun formatPlaceInput(displayName: String?): String =
+    displayName
+        ?.split(",")
+        ?.take(3)
+        ?.joinToString(",")
+        ?.trim()
+        .orEmpty()
