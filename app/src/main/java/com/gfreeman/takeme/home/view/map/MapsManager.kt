@@ -22,12 +22,14 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.location.LocationComponentActivationOptions
+import org.maplibre.android.location.LocationComponentConstants
 import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.location.OnLocationCameraTransitionListener
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -46,6 +48,7 @@ object MapsManager {
     private const val SELECTED_PIN_SOURCE_ID = "selected-pin-source"
     private const val SELECTED_PIN_LAYER_ID = "selected-pin-layer"
     private const val DESTINATION_ICON_ID = "destination-icon"
+    private const val ROUTE_CASING_LAYER_ID = "route-casing-layer"
     private const val NAV_CAMERA_ZOOM = 17.0
     private const val NAV_CAMERA_TILT = 45.0
     private const val NAV_CAMERA_TRANSITION_MS = 600L
@@ -91,23 +94,56 @@ object MapsManager {
 
         // Eliminar ruta anterior si existe
         currentStyle.removeLayer("route-layer")
+        currentStyle.removeLayer(ROUTE_CASING_LAYER_ID)
         currentStyle.removeSource("route-source")
         currentStyle.removeLayer("destination-layer")
         currentStyle.removeSource("destination-source")
 
         currentStyle.addSource(geoJsonSource)
-        // Dibujar línea
+        // Dibujar línea con borde oscuro y relleno claro para mantener legibles los nombres de calles
+        val casingLayer = LineLayer(
+            ROUTE_CASING_LAYER_ID,
+            "route-source"
+        ).withProperties(
+            PropertyFactory.lineColor("#2B6CB0"),
+            PropertyFactory.lineWidth(
+                Expression.interpolate(
+                    Expression.linear(),
+                    Expression.zoom(),
+                    Expression.stop(12, 7f),
+                    Expression.stop(17, 15f)
+                )
+            ),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            PropertyFactory.lineOpacity(0.85f)
+        )
         val lineLayer = LineLayer(
             "route-layer",
             "route-source"
         ).withProperties(
-            PropertyFactory.lineColor("#2878FF"),
-            PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineColor("#BFE0FF"),
+            PropertyFactory.lineWidth(
+                Expression.interpolate(
+                    Expression.linear(),
+                    Expression.zoom(),
+                    Expression.stop(12, 4.5f),
+                    Expression.stop(17, 12f)
+                )
+            ),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            PropertyFactory.lineOpacity(0.85f)
         )
 
-        currentStyle.addLayer(lineLayer)
+        val routeAnchorId = findRouteAnchorLayerId(currentStyle)
+        if (routeAnchorId != null) {
+            currentStyle.addLayerBelow(casingLayer, routeAnchorId)
+            currentStyle.addLayerBelow(lineLayer, routeAnchorId)
+        } else {
+            currentStyle.addLayer(casingLayer)
+            currentStyle.addLayer(lineLayer)
+        }
 
     ensurePinIconLoaded(currentStyle, context)
 
@@ -130,7 +166,9 @@ object MapsManager {
         PropertyFactory.iconAllowOverlap(true),
         PropertyFactory.iconIgnorePlacement(true)
     )
-    currentStyle.addLayer(symbolLayer)
+        findLocationAnchorLayerId(currentStyle)?.let { anchorId ->
+            currentStyle.addLayerBelow(symbolLayer, anchorId)
+        } ?: currentStyle.addLayer(symbolLayer)
 
 }
 fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
@@ -380,6 +418,7 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
     }
     fun clearRoute(currentStyle: Style){
         currentStyle.removeLayer("route-layer")
+        currentStyle.removeLayer(ROUTE_CASING_LAYER_ID)
         currentStyle.removeSource("route-source")
         currentStyle.removeLayer("destination-layer")
         currentStyle.removeSource("destination-source")
@@ -430,6 +469,28 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
 
         return Feature.fromGeometry(lineString)
     }
+    private fun findLocationAnchorLayerId(style: Style): String? {
+        val locationLayers = listOf(
+            LocationComponentConstants.PULSING_CIRCLE_LAYER,
+            LocationComponentConstants.ACCURACY_LAYER,
+            LocationComponentConstants.SHADOW_LAYER,
+            LocationComponentConstants.BACKGROUND_LAYER,
+            LocationComponentConstants.FOREGROUND_LAYER
+        )
+        return locationLayers.firstOrNull { style.getLayer(it) != null }
+    }
+
+    private fun findRouteAnchorLayerId(style: Style): String? {
+        val labelLayer = style.layers.firstOrNull { layer ->
+            layer is SymbolLayer &&
+                !layer.id.startsWith("mapbox-location-") &&
+                layer.id != "destination-layer" &&
+                layer.id != SELECTED_PIN_LAYER_ID &&
+                !layer.textField.isNull
+        }
+        return labelLayer?.id ?: findLocationAnchorLayerId(style)
+    }
+
     private fun ensurePinIconLoaded(currentStyle: Style, context: Context){
         if (currentStyle.getImage(DESTINATION_ICON_ID) == null) {
             ContextCompat.getDrawable(context, R.drawable.baseline_location_pin_24)?.let { drawable ->
