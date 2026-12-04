@@ -39,11 +39,13 @@ data class MapUiState(
     val routePoints: List<LatLng> = emptyList(),
     val remainingRoutePoints: List<LatLng> = emptyList(),
     val isNavigating: Boolean = false,
+    val isNavigationActive: Boolean = false,
     val startPlace: Place? = null,
     val destinationPlace: Place? = null,
     val errorMessage: String? = null,
     val navigateToWeather: Point? = null,
     val userLocation: Point? = null,
+    val userBearing: Float? = null,
     val selectedPoint: Point? = null,
     val routeLoadingSource: RouteLoadingSource? = null,
     val isCenteringLocation: Boolean = false
@@ -57,7 +59,9 @@ data class ArrivalEvent(
 )
 data class CenterLocationEvent(
     val point: Point,
-    val enableTracking: Boolean
+    val enableTracking: Boolean,
+    val navigationMode: Boolean = false,
+    val bearing: Float? = null
 )
 
 /**
@@ -187,6 +191,7 @@ class MapViewModel @Inject constructor(
                 return@launch
             }
 
+            stopTrackingLocation()
             _uiState.update {
                 it.copy(
                     startPlace = startPlace,
@@ -194,6 +199,8 @@ class MapViewModel @Inject constructor(
                     routePoints = latLngRoute,
                     remainingRoutePoints = latLngRoute,
                     isNavigating = true,
+                    isNavigationActive = false,
+                    userBearing = null,
                     searchResults = emptyList(),
                     selectedPoint = null
                 )
@@ -216,6 +223,8 @@ class MapViewModel @Inject constructor(
                     routePoints = emptyList(),
                     remainingRoutePoints = emptyList(),
                     isNavigating = false,
+                    isNavigationActive = false,
+                    userBearing = null,
                     startPlace = null,
                     destinationPlace = null,
                     selectedPoint = null,
@@ -265,14 +274,28 @@ class MapViewModel @Inject constructor(
     fun startTrackingLocation(){
         locationJob?.cancel()
         arrivalReadingsInRange = 0
+        val currentStateSnapshot = _uiState.value
+        val initialBearing = currentStateSnapshot.userLocation?.let { loc ->
+            NavigationBearingCalculator.initialRouteBearing(
+                userLocation = loc,
+                route = currentStateSnapshot.remainingRoutePoints
+            )
+        }
+        _uiState.update {
+            it.copy(
+                isNavigationActive = true,
+                userBearing = initialBearing ?: it.userBearing
+            )
+        }
+        var previousPoint: Point? = currentStateSnapshot.userLocation
         locationJob = viewModelScope.launch {
-            mapRepository.locationFlow.collect { point ->
+            mapRepository.locationFlow.collect { update ->
                 var arrivalEvent: ArrivalEvent? = null
                 _uiState.update { currentState ->
                     val destination = currentState.destinationPlace
                     if (destination != null) {
                         val distanceToDestination = MapsManager.calculateDistance(
-                            point,
+                            update.point,
                             destination.point
                         )
                         arrivalReadingsInRange =
@@ -289,25 +312,35 @@ class MapViewModel @Inject constructor(
                         }
                     }
                     val updatedRemainingRoute = RouteProgressCalculator.getRemainingRoute(
-                        userLocation = point,
+                        userLocation = update.point,
                         remainingRoute = currentState.remainingRoutePoints
+                    )
+                    val resolvedBearing = NavigationBearingCalculator.resolveBearing(
+                        previousPoint = previousPoint,
+                        currentUpdate = update,
+                        lastBearing = currentState.userBearing,
+                        remainingRoute = updatedRemainingRoute
                     )
                     if (arrivalEvent != null) {
                         currentState.copy(
-                            userLocation = point,
+                            userLocation = update.point,
+                            userBearing = null,
                             routePoints = emptyList(),
                             remainingRoutePoints = emptyList(),
                             isNavigating = false,
+                            isNavigationActive = false,
                             startPlace = null,
                             destinationPlace = null
                         )
                     } else {
                         currentState.copy(
-                            userLocation = point,
+                            userLocation = update.point,
+                            userBearing = resolvedBearing,
                             remainingRoutePoints = updatedRemainingRoute
                         )
                     }
                 }
+                previousPoint = update.point
                 arrivalEvent?.let { event ->
                     _arrivalEvent.emit(event)
                     stopTrackingLocation()
@@ -349,11 +382,17 @@ class MapViewModel @Inject constructor(
         }
     }
     fun onCenterLocationClicked(){
-        val currentLocation = _uiState.value.userLocation
-        if (locationJob?.isActive == true && currentLocation != null ) {
+        val currentState = _uiState.value
+        val currentLocation = currentState.userLocation
+        if ((locationJob?.isActive == true || currentState.isNavigationActive) && currentLocation != null ) {
             viewModelScope.launch {
                 _centerOnLocationEvent.emit(
-                    CenterLocationEvent(point = currentLocation, enableTracking = true)
+                    CenterLocationEvent(
+                        point = currentLocation,
+                        enableTracking = true,
+                        navigationMode = currentState.isNavigationActive,
+                        bearing = currentState.userBearing
+                    )
                 )
             }
             return
@@ -458,14 +497,17 @@ class MapViewModel @Inject constructor(
                     return@launch
                 }
 
+                stopTrackingLocation()
                 _uiState.update {
                     it.copy(
                         startPlace = start,
                         destinationPlace = destination,
                         routePoints = latLngRoute,
                         userLocation = currentPos,
+                        userBearing = null,
                         remainingRoutePoints = latLngRoute,
                         isNavigating = latLngRoute.isNotEmpty(),
+                        isNavigationActive = false,
                         searchResults = emptyList(),
                         selectedPoint = null,
                         routeLoadingSource = null

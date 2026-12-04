@@ -17,11 +17,13 @@ import com.gfreeman.takeme.R
 //import com.google.android.gms.maps.model.MarkerOptions
 //import com.google.android.gms.maps.model.PolylineOptions
 import com.gfreeman.takeme.home.model.map.Point
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.LocationComponentOptions
+import org.maplibre.android.location.OnLocationCameraTransitionListener
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.maps.MapLibreMap
@@ -44,6 +46,11 @@ object MapsManager {
     private const val SELECTED_PIN_SOURCE_ID = "selected-pin-source"
     private const val SELECTED_PIN_LAYER_ID = "selected-pin-layer"
     private const val DESTINATION_ICON_ID = "destination-icon"
+    private const val NAV_CAMERA_ZOOM = 17.0
+    private const val NAV_CAMERA_TILT = 45.0
+    private const val NAV_CAMERA_TRANSITION_MS = 600L
+    private const val NAV_PADDING_TRANSITION_MS = 400L
+    private const val NAV_TOP_PADDING_RATIO = 0.40
 //    private fun bearingBetweenLocations(latLng1: LatLng, latLng2: LatLng): Double {
 //        // Convert latitude and longitude to radians
 //        val lat1 = latLng1.latitude * PI / 180.0
@@ -239,7 +246,13 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
             Log.w("MapsManager", "Map style not ready while enabling location component", e)
         }
     }
-    fun updateLocationPuck(map: MapLibreMap, style: Style, location: Point, context: Context){
+    fun updateLocationPuck(
+        map: MapLibreMap,
+        style: Style,
+        location: Point,
+        context: Context,
+        bearing: Float? = null
+    ){
         if (!PermissionUtils.hasLocationPermission(context)) return
         val locationComponent = map.locationComponent
         if (!locationComponent.isLocationComponentActivated) enableLocationComponent(
@@ -250,11 +263,85 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
         val locationObject = Location("fused")
         locationObject.latitude = location.latitude
         locationObject.longitude = location.longitude
+        if (bearing != null) {
+            locationObject.bearing = bearing
+        }
         locationObject.time = System.currentTimeMillis()
         locationObject.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
         if (locationComponent.isLocationComponentActivated){
             locationComponent.forceLocationUpdate(locationObject)
         }
+    }
+
+    private fun navigationPadding(map: MapLibreMap, context: Context): DoubleArray {
+        val height = if (map.height > 0f) {
+            map.height.toDouble()
+        } else {
+            context.resources.displayMetrics.heightPixels.toDouble()
+        }
+        return doubleArrayOf(0.0, height * NAV_TOP_PADDING_RATIO, 0.0, 0.0)
+    }
+
+    /**
+     * Switches the map into tilted, course-up GPS tracking mode with the puck in the lower third.
+     */
+    fun enterNavigationCamera(
+        map: MapLibreMap,
+        style: Style,
+        location: Point,
+        bearing: Float?,
+        context: Context
+    ) {
+        updateLocationPuck(map, style, location, context, bearing)
+        val locationComponent = map.locationComponent
+        if (!locationComponent.isLocationComponentActivated) return
+
+        locationComponent.renderMode = RenderMode.GPS
+        val navPadding = navigationPadding(map, context)
+
+        if (locationComponent.cameraMode == CameraMode.TRACKING_GPS) {
+            locationComponent.zoomWhileTracking(NAV_CAMERA_ZOOM, NAV_CAMERA_TRANSITION_MS)
+            locationComponent.tiltWhileTracking(NAV_CAMERA_TILT, NAV_CAMERA_TRANSITION_MS)
+            locationComponent.paddingWhileTracking(navPadding, NAV_CAMERA_TRANSITION_MS)
+        } else {
+            locationComponent.setCameraMode(
+                CameraMode.TRACKING_GPS,
+                NAV_CAMERA_TRANSITION_MS,
+                NAV_CAMERA_ZOOM,
+                bearing?.toDouble(),
+                NAV_CAMERA_TILT,
+                object : OnLocationCameraTransitionListener {
+                    override fun onLocationCameraTransitionFinished(cameraMode: Int) {
+                        if (cameraMode == CameraMode.TRACKING_GPS) {
+                            locationComponent.zoomWhileTracking(NAV_CAMERA_ZOOM, NAV_PADDING_TRANSITION_MS)
+                            locationComponent.tiltWhileTracking(NAV_CAMERA_TILT, NAV_PADDING_TRANSITION_MS)
+                            locationComponent.paddingWhileTracking(navPadding, NAV_PADDING_TRANSITION_MS)
+                        }
+                    }
+
+                    override fun onLocationCameraTransitionCanceled(cameraMode: Int) {}
+                }
+            )
+        }
+    }
+
+    /**
+     * Restores the location puck and camera tilt, bearing, and padding after active navigation ends.
+     */
+    fun exitNavigationCamera(map: MapLibreMap) {
+        if (map.locationComponent.isLocationComponentActivated) {
+            map.locationComponent.renderMode = RenderMode.NORMAL
+            map.locationComponent.cameraMode = CameraMode.NONE
+        }
+        val resetCamera = CameraPosition.Builder(map.cameraPosition)
+            .tilt(0.0)
+            .bearing(0.0)
+            .padding(0.0, 0.0, 0.0, 0.0)
+            .build()
+        map.animateCamera(
+            CameraUpdateFactory.newCameraPosition(resetCamera),
+            NAV_CAMERA_TRANSITION_MS.toInt()
+        )
     }
     fun centerOnFreshLocation(
         map: MapLibreMap,

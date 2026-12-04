@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
  * Every suspend method defined in this interface MUST be main-safe.
  */
 interface MapRepository {
-    val locationFlow: Flow<Point>
+    val locationFlow: Flow<LocationUpdate>
     suspend fun getPlacesFromSearch(placeToSearch: String, nearLocation: Point? = null): PlaceSearchOutcome
     suspend fun getRoute(startPlace: Place, destination: Place): RouteOutcome
     suspend fun getCurrentPosition(forceFresh: Boolean = false): Point?

@@ -45,16 +45,22 @@ class MapRepositoryImpl @Inject constructor(
     private var fusedLocationClient: FusedLocationProviderClient? = LocationServices.getFusedLocationProviderClient(context)
 
     @SuppressLint("MissingPermission")
-    override val locationFlow: Flow<Point> = callbackFlow {
+    override val locationFlow: Flow<LocationUpdate> = callbackFlow {
         val request = LocationRequest.Builder(
             Priority.PRIORITY_HIGH_ACCURACY,
-            2000L
+            1000L
         ).build()
 
         val callback = object : LocationCallback(){
             override fun onLocationResult(result: LocationResult) {
                 result.lastLocation?.let { loc ->
-                    trySend(Point(loc.latitude, loc.longitude))
+                    trySend(
+                        LocationUpdate(
+                            point = Point(loc.latitude, loc.longitude),
+                            bearing = if (loc.hasBearing()) loc.bearing else null,
+                            speedMetersPerSecond = if (loc.hasSpeed()) loc.speed else null
+                        )
+                    )
                 }
             }
         }
