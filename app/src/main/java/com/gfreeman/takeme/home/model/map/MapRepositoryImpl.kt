@@ -14,6 +14,8 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
+import com.google.gson.Gson
+import com.google.gson.JsonParseException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -24,11 +26,13 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val DEFAULT_MAX_LOCATION_AGE_MILLIS = 15_000L
 private const val LOCATION_TIMEOUT_MILLIS = 10_000L
+private data class OsrmErrorResponse(val code: String?)
 /**
  * Implementation of MapRepository for location search and routing.
  */
@@ -37,6 +41,7 @@ class MapRepositoryImpl @Inject constructor(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : MapRepository {
 
+    private val gson = Gson()
     private var fusedLocationClient: FusedLocationProviderClient? = LocationServices.getFusedLocationProviderClient(context)
 
     @SuppressLint("MissingPermission")
@@ -63,49 +68,84 @@ class MapRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getPlacesFromSearch(placeToSearch: String, nearLocation: Point?): List<PlaceSearchResult> = withContext(ioDispatcher) {
+    override suspend fun getPlacesFromSearch(placeToSearch: String, nearLocation: Point?): PlaceSearchOutcome = withContext(ioDispatcher) {
         try {
             val viewbox = nearLocation?.let { SearchLocationBias.buildViewbox(it) }
             val bounded = if (viewbox != null) 0 else null
 
-            val searchResult = ApiServiceProvider.searchServiceApi.getPlacesFromSearch(
+            val response = ApiServiceProvider.searchServiceApi.getPlacesFromSearch(
                 placeToSearch = placeToSearch,
                 viewbox = viewbox,
                 bounded = bounded
             )
-                .body()?.map {
-                    val convertedLong = it.long.toDouble()
-                    val convertedLat = it.lat.toDouble()
-                    Place(
-                        displayName = it.displayName,
-                        point = Point(latitude = convertedLat, longitude = convertedLong)
-                    )
-                } ?: emptyList()
-            if (nearLocation != null) {
-                return@withContext  SearchLocationBias.sortByDistance(searchResult, nearLocation)
-            } else {
-                return@withContext searchResult.map { place -> PlaceSearchResult(
-                    place
-                ) }
+            if (!response.isSuccessful) {
+                Log.w("MapRepositoryImpl", "Place search failed with HTTP ${response.code()}")
+                return@withContext PlaceSearchOutcome.Error(MapRequestError.SERVER)
             }
-        } catch (e: Exception) {
-            emptyList()
+
+            val searchResult = response.body()?.map {
+                val convertedLong = it.long.toDouble()
+                val convertedLat = it.lat.toDouble()
+                Place(
+                    displayName = it.displayName,
+                    point = Point(latitude = convertedLat, longitude = convertedLong)
+                )
+            } ?: emptyList()
+
+            val results = if (nearLocation != null) {
+                SearchLocationBias.sortByDistance(searchResult, nearLocation)
+            } else {
+                searchResult.map { place -> PlaceSearchResult(place) }
+            }
+            PlaceSearchOutcome.Success(results)
+        } catch (e: IOException) {
+            Log.w("MapRepositoryImpl", "Network error while searching places", e)
+            PlaceSearchOutcome.Error(MapRequestError.NETWORK)
+        } catch (e: JsonParseException) {
+            Log.w("MapRepositoryImpl", "Failed to parse place search response", e)
+            PlaceSearchOutcome.Error(MapRequestError.INVALID_RESPONSE)
+        } catch (e: NumberFormatException) {
+            Log.w("MapRepositoryImpl", "Invalid coordinates in place search response", e)
+            PlaceSearchOutcome.Error(MapRequestError.INVALID_RESPONSE)
         }
     }
 
-    override suspend fun getRoute(startPlace: Place, destination: Place): List<Point> = withContext(ioDispatcher) {
+    override suspend fun getRoute(startPlace: Place, destination: Place): RouteOutcome = withContext(ioDispatcher) {
         try {
             val myLocation = Point(startPlace.point.latitude, startPlace.point.longitude)
             val destPoint = destination.point
             val coordinates = "${myLocation.longitude},${myLocation.latitude};${destPoint.longitude},${destPoint.latitude}"
             val rawRouteResponse = ApiServiceProvider.routesServiceApi.getRoute(coordinates = coordinates)
             if (rawRouteResponse.isSuccessful) {
-                mapRoute(rawRouteResponse.body()?.routes?.firstOrNull()?.geometry?.coordinates)
+                val points = mapRoute(rawRouteResponse.body()?.routes?.firstOrNull()?.geometry?.coordinates)
+                if (points.isEmpty()) RouteOutcome.NoRouteFound else RouteOutcome.Success(points)
+            } else if (rawRouteResponse.code() == 400 && isNoRouteError(rawRouteResponse.errorBody()?.string())) {
+                Log.i("MapRepositoryImpl", "No driving route found between requested points")
+                RouteOutcome.NoRouteFound
             } else {
-                emptyList()
+                Log.w("MapRepositoryImpl", "Route request failed with HTTP ${rawRouteResponse.code()}")
+                RouteOutcome.Error(MapRequestError.SERVER)
             }
-        } catch (e: Exception) {
-            emptyList()
+        } catch (e: IOException) {
+            Log.w("MapRepositoryImpl", "Network error while fetching route", e)
+            RouteOutcome.Error(MapRequestError.NETWORK)
+        } catch (e: JsonParseException) {
+            Log.w("MapRepositoryImpl", "Failed to parse route response", e)
+            RouteOutcome.Error(MapRequestError.INVALID_RESPONSE)
+        } catch (e: NoSuchElementException) {
+            Log.w("MapRepositoryImpl", "Invalid coordinate format in route response", e)
+            RouteOutcome.Error(MapRequestError.INVALID_RESPONSE)
+        }
+    }
+
+    private fun isNoRouteError(errorBody: String?): Boolean {
+        if (errorBody.isNullOrBlank()) return false
+        return try {
+            val code = gson.fromJson(errorBody, OsrmErrorResponse::class.java)?.code
+            code == "NoRoute" || code == "NoSegment"
+        } catch (e: JsonParseException) {
+            Log.w("MapRepositoryImpl", "Failed to parse OSRM error body", e)
+            false
         }
     }
 

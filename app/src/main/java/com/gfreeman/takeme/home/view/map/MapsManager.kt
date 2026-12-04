@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.toColorInt
@@ -232,8 +233,10 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
             locationComponent.isLocationComponentEnabled = true
             locationComponent.cameraMode = CameraMode.TRACKING
             locationComponent.renderMode = RenderMode.NORMAL
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (e: SecurityException) {
+            Log.w("MapsManager", "Location permission missing while enabling location component", e)
+        } catch (e: IllegalStateException) {
+            Log.w("MapsManager", "Map style not ready while enabling location component", e)
         }
     }
     fun updateLocationPuck(map: MapLibreMap, style: Style, location: Point, context: Context){
