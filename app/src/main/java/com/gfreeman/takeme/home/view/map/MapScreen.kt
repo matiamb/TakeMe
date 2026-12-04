@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,7 +110,7 @@ fun MapScreen(
         }
     }
     var hasCenteredOnce by remember { mutableStateOf(false) }
-    var navFabVisible by remember { mutableStateOf(true) }
+    var wasNavigationActive by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     // Toast error observer
     LaunchedEffect(uiState.errorMessage) {
@@ -124,8 +125,15 @@ fun MapScreen(
         val style = currentStyle
         val map = mapLibreMap
         if (map != null && style != null && uiState.routePoints.isNotEmpty()) {
-            MapsManager.addRouteToMap(uiState.routePoints, style, context)
-            MapsManager.fitCameraToRoute(map, route = uiState.routePoints, context = context)
+            val routeToDraw = if (uiState.isNavigationActive && uiState.remainingRoutePoints.size >= 2) {
+                uiState.remainingRoutePoints
+            } else {
+                uiState.routePoints
+            }
+            MapsManager.addRouteToMap(routeToDraw, style, context)
+            if (!uiState.isNavigationActive) {
+                MapsManager.fitCameraToRoute(map, route = uiState.routePoints, context = context)
+            }
         } else if (style != null && style.getSourceAs<GeoJsonSource>("route-source") != null) {
             MapsManager.clearRoute(style)
         }
@@ -138,18 +146,33 @@ fun MapScreen(
             MapsManager.updateRouteOnMap(remainingRoute, style)
         }
     }
+    LaunchedEffect(uiState.isNavigationActive, mapLibreMap, currentStyle) {
+        val map = mapLibreMap
+        val style = currentStyle
+        if (map != null && style != null) {
+            if (uiState.isNavigationActive) {
+                uiState.userLocation?.let { loc ->
+                    mapsManager.enterNavigationCamera(map, style, loc, uiState.userBearing, context)
+                }
+                wasNavigationActive = true
+            } else if (wasNavigationActive) {
+                mapsManager.exitNavigationCamera(map)
+                wasNavigationActive = false
+            }
+        }
+    }
     LaunchedEffect(uiState.navigateToWeather) {
         uiState.navigateToWeather?.let { pos ->
             onNavigateToWeather(pos)
             viewModel.onWeatherNavigationHandled()
         }
     }
-    LaunchedEffect(mapLibreMap, currentStyle, uiState.userLocation) {
+    LaunchedEffect(mapLibreMap, currentStyle, uiState.userLocation, uiState.userBearing) {
         val map = mapLibreMap
         val style = currentStyle
         val userLoc = uiState.userLocation
         if(map != null && style != null && userLoc != null) {
-            mapsManager.updateLocationPuck(map, style, userLoc, context)
+            mapsManager.updateLocationPuck(map, style, userLoc, context, uiState.userBearing)
         }
         if (map != null && style != null && uiState.routePoints.isEmpty() && !hasCenteredOnce) {
             mapsManager.enableLocationComponent(map, style, context)
@@ -174,8 +197,12 @@ fun MapScreen(
             val map = mapLibreMap
             val style = currentStyle
             if (map != null && style != null){
-                mapsManager.centerOnFreshLocation(map, style, event.point, context,
-                    event.enableTracking)
+                if (event.navigationMode) {
+                    mapsManager.enterNavigationCamera(map, style, event.point, event.bearing, context)
+                } else {
+                    mapsManager.centerOnFreshLocation(map, style, event.point, context,
+                        event.enableTracking)
+                }
                 hasCenteredOnce = true
             }
         }
@@ -202,7 +229,6 @@ fun MapScreen(
                 onCancelRoute = {
                     if (uiState.isNavigating){
                         viewModel.cancelRoute(context)
-                        navFabVisible = true
                     } else {
                         viewModel.clearSelectedPoint()
                     }
@@ -240,26 +266,28 @@ fun MapScreen(
                                 val userLoc = uiState.userLocation
                                 // Enable location blue dot and pulse ring
                                 mapsManager.enableLocationComponent(map, style, context)
-                                if (userLoc == null){
-                                    map.cameraPosition = CameraPosition.Builder()
-                                        .target(
-                                            LatLng(
-                                                0.0,
-                                                0.0
+                                if (!uiState.isNavigationActive) {
+                                    if (userLoc == null){
+                                        map.cameraPosition = CameraPosition.Builder()
+                                            .target(
+                                                LatLng(
+                                                    0.0,
+                                                    0.0
+                                                )
                                             )
-                                        )
-                                        .build()
-                                } else {
-                                    map.cameraPosition = CameraPosition.Builder()
-                                        .target(
-                                            LatLng(
-                                                userLoc.latitude,
-                                                userLoc.longitude
+                                            .build()
+                                    } else {
+                                        map.cameraPosition = CameraPosition.Builder()
+                                            .target(
+                                                LatLng(
+                                                    userLoc.latitude,
+                                                    userLoc.longitude
+                                                )
                                             )
-                                        )
-                                        .zoom(15.0)
-                                        .build()
-                                    hasCenteredOnce = true
+                                            .zoom(15.0)
+                                            .build()
+                                        hasCenteredOnce = true
+                                    }
                                 }
 
                             }
@@ -303,6 +331,13 @@ fun MapScreen(
                     mapView.onDestroy()
                 }
             }
+            val view = LocalView.current
+            DisposableEffect(view, uiState.isNavigationActive) {
+                view.keepScreenOn = uiState.isNavigationActive
+                onDispose {
+                    view.keepScreenOn = false
+                }
+            }
 
             // 3. Floating Search Overlay
             SearchBar(
@@ -340,7 +375,6 @@ fun MapScreen(
                         if (PermissionUtils.hasLocationPermission(context)) {
                             val point = uiState.selectedPoint
                             if (point != null){
-                                navFabVisible = true
                                 viewModel.drawRouteToSelectedPoint()
                             }
                         } else {
@@ -351,7 +385,7 @@ fun MapScreen(
                 )
             }
             AnimatedVisibility(
-                visible = uiState.isNavigating && navFabVisible,
+                visible = uiState.isNavigating && !uiState.isNavigationActive,
                 enter = fadeIn() + slideInVertically { it  },
                 exit = fadeOut() + slideOutVertically { it },
                 modifier = Modifier
@@ -362,19 +396,6 @@ fun MapScreen(
                     text = "Start",
                     onClick = {
                         viewModel.startTrackingLocation()
-                        val map = mapLibreMap
-                        val style = currentStyle
-                        val userLoc = uiState.userLocation
-                        if (map != null && style != null && userLoc != null){
-                            MapsManager.centerOnFreshLocation(
-                                map,
-                                style,
-                                userLoc,
-                                context,
-                                enableTracking = true
-                            )
-                        }
-                        navFabVisible = false
                     }
                 )
             }
