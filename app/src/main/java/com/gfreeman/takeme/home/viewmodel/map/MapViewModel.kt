@@ -4,9 +4,12 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gfreeman.takeme.home.model.map.MapRepository
+import com.gfreeman.takeme.home.model.map.MapRequestError
 import com.gfreeman.takeme.home.model.map.Place
+import com.gfreeman.takeme.home.model.map.PlaceSearchOutcome
 import com.gfreeman.takeme.home.model.map.PlaceSearchResult
 import com.gfreeman.takeme.home.model.map.Point
+import com.gfreeman.takeme.home.model.map.RouteOutcome
 import com.gfreeman.takeme.home.view.map.MapsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -104,21 +107,31 @@ class MapViewModel @Inject constructor(
                         )
                     }
                 }
-                val results = mapRepository.getPlacesFromSearch(query, searchAnchor)
-                _uiState.update {
-                    it.copy(
-                        isSearching = false,
-                        searchResults = results,
-                        errorMessage = if (results.isEmpty()) "No places found" else null
-                    )
+                when (val outcome = mapRepository.getPlacesFromSearch(query, searchAnchor)) {
+                    is PlaceSearchOutcome.Success -> {
+                        _uiState.update {
+                            it.copy(
+                                searchResults = outcome.results,
+                                errorMessage = if (outcome.results.isEmpty()) "No places found" else null
+                            )
+                        }
+                    }
+                    is PlaceSearchOutcome.Error -> {
+                        val message = when (outcome.reason) {
+                            MapRequestError.NETWORK -> "Search failed. Check your internet connection."
+                            MapRequestError.SERVER -> "Search service unavailable. Please try again."
+                            MapRequestError.INVALID_RESPONSE -> "Search failed due to an unexpected response."
+                        }
+                        _uiState.update {
+                            it.copy(
+                                searchResults = emptyList(),
+                                errorMessage = message
+                            )
+                        }
+                    }
                 }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isSearching = false,
-                        errorMessage = "Search failed: ${e.localizedMessage}"
-                    )
-                }
+            } finally {
+                _uiState.update { it.copy(isSearching = false) }
             }
         }
     }
@@ -140,13 +153,30 @@ class MapViewModel @Inject constructor(
                     errorMessage = null
                 )
             }
-            val rawRoute = mapRepository.getRoute(startPlace, destination)
-            val latLngRoute = rawRoute?.map {
-                LatLng(
-                    latitude = it.latitude,
-                    longitude = it.longitude
-                )
-            } ?: emptyList()
+            val latLngRoute = when (val outcome = mapRepository.getRoute(startPlace, destination)) {
+                is RouteOutcome.Success -> outcome.points.map {
+                    LatLng(
+                        latitude = it.latitude,
+                        longitude = it.longitude
+                    )
+                }
+                RouteOutcome.NoRouteFound -> {
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = "Could not find a route to this location"
+                        )
+                    }
+                    return@launch
+                }
+                is RouteOutcome.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = routeErrorMessage(outcome.reason)
+                        )
+                    }
+                    return@launch
+                }
+            }
 
             if (latLngRoute.isEmpty()) {
                 _uiState.update {
@@ -395,13 +425,30 @@ class MapViewModel @Inject constructor(
                     return@launch
                 }
                 val start = Place("MyPosition", currentPos)
-                val rawRoute = mapRepository.getRoute(start, destination)
-                val latLngRoute = rawRoute?.map {
-                    LatLng(
-                        latitude = it.latitude,
-                        longitude = it.longitude
-                    )
-                } ?: emptyList()
+                val latLngRoute = when (val outcome = mapRepository.getRoute(start, destination)) {
+                    is RouteOutcome.Success -> outcome.points.map {
+                        LatLng(
+                            latitude = it.latitude,
+                            longitude = it.longitude
+                        )
+                    }
+                    RouteOutcome.NoRouteFound -> {
+                        _uiState.update {
+                            it.copy(
+                                errorMessage = "Could not find a route to this location"
+                            )
+                        }
+                        return@launch
+                    }
+                    is RouteOutcome.Error -> {
+                        _uiState.update {
+                            it.copy(
+                                errorMessage = routeErrorMessage(outcome.reason)
+                            )
+                        }
+                        return@launch
+                    }
+                }
                 if (latLngRoute.isEmpty()) {
                     _uiState.update {
                         it.copy(
@@ -435,6 +482,12 @@ class MapViewModel @Inject constructor(
             }
         }
     }
+    private fun routeErrorMessage(reason: MapRequestError): String = when (reason) {
+        MapRequestError.NETWORK -> "Could not load route. Check your internet connection."
+        MapRequestError.SERVER -> "Routing service unavailable. Please try again."
+        MapRequestError.INVALID_RESPONSE -> "Could not load route due to an unexpected response."
+    }
+
     init {
         getCurrentPosition()
     }

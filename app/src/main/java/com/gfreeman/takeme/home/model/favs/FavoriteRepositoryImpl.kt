@@ -1,5 +1,7 @@
 package com.gfreeman.takeme.home.model.favs
 
+import android.database.sqlite.SQLiteException
+import android.util.Log
 import com.gfreeman.takeme.home.model.db.FavoritesDao
 import com.gfreeman.takeme.home.model.db.entities.FavoriteRoute
 import kotlinx.coroutines.CoroutineDispatcher
@@ -45,8 +47,11 @@ class FavoriteRepositoryImpl @Inject constructor(
     private fun deleteFavorite(favorite: FavoriteRoute): ResultDBOperation = try {
         favoritesDao.deleteFavorite(favorite)
         ResultOk
-    } catch (e: Exception) {
-        e.printStackTrace()
+    } catch (e: SQLiteException) {
+        Log.e("FavoriteRepositoryImpl", "SQLite error deleting favorite route", e)
+        ResultError
+    } catch (e: IllegalStateException) {
+        Log.e("FavoriteRepositoryImpl", "Database unavailable while deleting favorite route", e)
         ResultError
     }
 }
