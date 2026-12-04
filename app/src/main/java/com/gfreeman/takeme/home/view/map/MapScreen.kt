@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -328,6 +329,13 @@ fun MapScreen(
                         mapView.onStop()
                     }
                     mapView.onDestroy()
+                }
+            }
+            val view = LocalView.current
+            DisposableEffect(view, uiState.isNavigationActive) {
+                view.keepScreenOn = uiState.isNavigationActive
+                onDispose {
+                    view.keepScreenOn = false
                 }
             }
 
