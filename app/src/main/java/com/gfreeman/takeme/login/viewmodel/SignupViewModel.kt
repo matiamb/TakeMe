@@ -57,6 +57,7 @@ class SignupViewModel @Inject constructor(
         }
         if (password.length < 6){
             _uiState.update { it.copy(errorMessage = "Password must be at least 6 characters long") }
+            return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }

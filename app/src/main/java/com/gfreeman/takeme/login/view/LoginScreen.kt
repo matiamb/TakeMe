@@ -76,7 +76,7 @@ fun LoginScreen(
     val googleLoginProvider = remember { GoogleLoginProvider() }
 
     // Observe error or info messages
-    LaunchedEffect(uiState.errorMessage, uiState.userMessage, uiState.isLoginSuccess) {
+    LaunchedEffect(uiState.errorMessage, uiState.userMessage) {
         uiState.errorMessage?.let { msg ->
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             viewModel.clearMessages()
@@ -85,6 +85,9 @@ fun LoginScreen(
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             viewModel.clearMessages()
         }
+    }
+
+    LaunchedEffect(uiState.isLoginSuccess) {
         if (uiState.isLoginSuccess) {
             onLoginSuccess()
         }
@@ -199,6 +202,7 @@ fun LoginScreen(
                 // Forgot Password
                 TextButton(
                     onClick = { viewModel.sendPasswordResetEmail() },
+                    enabled = !uiState.isLoading,
                     modifier = Modifier.align(Alignment.End)
                 ) {
                     Text(
@@ -233,6 +237,7 @@ fun LoginScreen(
                 // Skip Button
                 OutlinedButton(
                     onClick = onSkipClick,
+                    enabled = !uiState.isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)

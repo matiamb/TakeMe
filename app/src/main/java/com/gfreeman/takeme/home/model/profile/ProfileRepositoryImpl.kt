@@ -6,16 +6,18 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.exceptions.ClearCredentialException
 import com.google.firebase.auth.FirebaseAuth
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
- * Implementation of ProfileRepository handling logout & SharedPreferences operations.
+ * Implementation of ProfileRepository backed by Firebase Auth and Credential Manager.
  */
 class ProfileRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val firebaseAuth: FirebaseAuth
+    private val firebaseAuth: FirebaseAuth,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ProfileRepository {
 
     override fun getUserData(): UserProfile {
@@ -41,12 +43,12 @@ class ProfileRepositoryImpl @Inject constructor(
     }
 
     override suspend fun logOut() {
-        withContext(Dispatchers.IO){
+        withContext(ioDispatcher) {
             firebaseAuth.signOut()
             try {
                 CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
-            } catch (e: ClearCredentialException){
-
+            } catch (_: ClearCredentialException) {
+                // Non-fatal: Firebase sign-out already succeeded; clearing cached credentials is best-effort.
             }
         }
     }

@@ -23,13 +23,8 @@ object AuthModule {
     @Provides
     @Singleton
     fun provideAuthRepository(
-        @ApplicationContext context: Context,
         firebaseAuth: FirebaseAuth
-    ): AuthRepository =
-        AuthRepositoryImpl(
-            context,
-            firebaseAuth
-        )
+    ): AuthRepository = AuthRepositoryImpl(firebaseAuth)
     /**
      * Provides ProfileRepository implementation.
      */
