@@ -1,6 +1,8 @@
 [versions]
 agp = "9.5.0"
 artifactid = "version"
+coilCompose = "3.6.3"
+coilNetworkOkhttp = "3.6.3"
 converterGson = "latest.version"
 converterGsonVersion = "3.0.0"
 gson = "2.15.0"
@@ -40,6 +42,8 @@ androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = 
 androidx-room-compiler = { module = "androidx.room:room-compiler" }
 androidx-room-runtime = { module = "androidx.room:room-runtime" }
 artifactid = { module = "groupId:artifactId", version.ref = "artifactid" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coilCompose" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coilNetworkOkhttp" }
 converter-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "converterGson" }
 converter-gson-v230 = { module = "com.squareup.retrofit2:converter-gson", version.ref = "converterGsonVersion" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }

@@ -79,6 +79,8 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.common)
     implementation("org.maplibre.gl:android-sdk:13.7.1")
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 
     // Jetpack Compose Dependencies
     implementation(platform(libs.androidx.compose.bom))

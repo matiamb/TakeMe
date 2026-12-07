@@ -25,14 +25,17 @@ class ProfileRepositoryImpl @Inject constructor(
                 it.isNotBlank()
             } ?: currentUser.email?.substringBefore("@") ?: "TakeMe User"
             val email = currentUser.email ?: ""
+            val pic = currentUser.photoUrl?.toString()
             return UserProfile(
                 name = name,
-                email = email
+                email = email,
+                profilePic = pic
             )
         } else {
             return UserProfile(
                 name = "Guest",
-                email = "Not signed in"
+                email = "Not signed in",
+                profilePic = null
             )
         }
     }

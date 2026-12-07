@@ -17,6 +17,7 @@ import javax.inject.Inject
 data class ProfileUiState(
     val name: String = "",
     val email: String = "",
+    val profilePic: String? = null,
     val isLoggedOut: Boolean = false
 )
 
@@ -41,6 +42,7 @@ class ProfileViewModel @Inject constructor(
             it.copy(
                 name = user.name,
                 email = user.email,
+                profilePic = user.profilePic,
                 isLoggedOut = false
             )
         }
