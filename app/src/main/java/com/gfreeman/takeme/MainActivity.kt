@@ -18,6 +18,7 @@ import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.view.HomeScreen
 import com.gfreeman.takeme.home.view.map.ArrivedToDestinationScreen
 import com.gfreeman.takeme.home.viewmodel.map.ArrivedToDestinationViewModel
+import com.gfreeman.takeme.login.model.AuthRepository
 import com.gfreeman.takeme.login.view.LoginScreen
 import com.gfreeman.takeme.login.view.SignupScreen
 import com.gfreeman.takeme.login.viewmodel.LoginViewModel
@@ -25,21 +26,26 @@ import com.gfreeman.takeme.login.viewmodel.SignupViewModel
 import com.gfreeman.takeme.ui.theme.TakeMeTheme
 import com.gfreeman.takeme.weather_forecast.view.WeatherReportScreen
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * MainActivity - The single entry point Activity for the entire application (Single Activity Architecture).
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject
+    lateinit var authRepository: AuthRepository
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-
+        val startDestination = if (authRepository.isUserLoggedIn()) "home" else "login"
         setContent {
             TakeMeTheme {
-                TakeMeNavHost()
+                TakeMeNavHost(
+                    startDestination = startDestination
+                )
             }
         }
     }
@@ -50,12 +56,14 @@ class MainActivity : ComponentActivity() {
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-fun TakeMeNavHost() {
+fun TakeMeNavHost(
+    startDestination: String
+) {
     val navController = rememberNavController()
 
     NavHost(
         navController = navController,
-        startDestination = "login"
+        startDestination = startDestination
     ) {
         // 1. Login Screen Route
         composable("login") {
@@ -85,7 +93,7 @@ fun TakeMeNavHost() {
                 viewModel = signupViewModel,
                 onSignupSuccess = {
                     navController.navigate("home") {
-                        popUpTo("signup") { inclusive = true }
+                        popUpTo("login") { inclusive = true }
                     }
                 },
                 onLoginClick = {

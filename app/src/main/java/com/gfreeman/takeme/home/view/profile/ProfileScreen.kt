@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -22,15 +23,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.viewmodel.profile.ProfileViewModel
 
@@ -47,6 +52,12 @@ fun ProfileScreen(
     onLogoutClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uiState.isLoggedOut) {
+        if (uiState.isLoggedOut){
+            onLogoutClick()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -68,7 +79,8 @@ fun ProfileScreen(
         // User Header Card
         UserProfileCard(
             name = uiState.name.ifEmpty { "User Name" },
-            email = uiState.email.ifEmpty { "user@example.com" }
+            email = uiState.email.ifEmpty { "user@example.com" },
+            photoUrl = uiState.profilePic
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -128,7 +140,6 @@ fun ProfileScreen(
                 subtitle = "Log out from this device",
                 onClick = {
                     viewModel.logOut()
-                    onLogoutClick()
                 }
             )
         }
@@ -141,7 +152,8 @@ fun ProfileScreen(
 @Composable
 fun UserProfileCard(
     name: String,
-    email: String
+    email: String,
+    photoUrl: String?
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -154,10 +166,17 @@ fun UserProfileCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.user_circle_profile_com),
+            val defaultAvatar = painterResource(id = R.drawable.user_circle_profile_com)
+            AsyncImage(
+                model = photoUrl,
                 contentDescription = "User Profile Picture",
-                modifier = Modifier.size(64.dp)
+                placeholder = defaultAvatar, // shown while downloading
+                error = defaultAvatar,       // shown if offline or download fails
+                fallback = defaultAvatar,    // shown when photoUrl is null (email/guest users)
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
             )
             Spacer(modifier = Modifier.width(16.dp))
             Column {

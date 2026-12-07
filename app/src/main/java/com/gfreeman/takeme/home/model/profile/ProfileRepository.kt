@@ -5,7 +5,8 @@ package com.gfreeman.takeme.home.model.profile
  */
 data class UserProfile(
     val name: String,
-    val email: String
+    val email: String,
+    val profilePic: String?
 )
 
 /**
@@ -13,5 +14,5 @@ data class UserProfile(
  */
 interface ProfileRepository {
     fun getUserData(): UserProfile
-    fun logOut()
+    suspend fun logOut()
 }

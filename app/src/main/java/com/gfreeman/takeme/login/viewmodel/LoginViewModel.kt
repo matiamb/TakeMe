@@ -2,7 +2,10 @@ package com.gfreeman.takeme.login.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gfreeman.takeme.login.model.AuthError
 import com.gfreeman.takeme.login.model.AuthRepository
+import com.gfreeman.takeme.login.model.AuthResponse
+import com.gfreeman.takeme.login.model.GoogleSignInError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,16 +61,34 @@ class LoginViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            val success = authRepository.login(email, password)
-            if (success) {
-                authRepository.saveSession()
-                _uiState.update { it.copy(isLoading = false, isLoginSuccess = true) }
-            } else {
-                _uiState.update { it.copy(isLoading = false, errorMessage = "Incorrect user or password") }
-            }
+            handleAuthResponse(
+                authRepository.login(email, password),
+                userMessage = "Welcome!"
+            )
         }
     }
+    fun loginWithGoogle(idToken: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            handleAuthResponse(authRepository.loginWithGoogle(idToken))
+        }
+    }
+    fun onGoogleSignInStarted() {
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+    }
 
+    fun onGoogleSignInCancelled() {
+        _uiState.update { it.copy(isLoading = false) }
+    }
+
+    fun onGoogleSignInError(error: GoogleSignInError) {
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                errorMessage = error.toUserMessage()
+            )
+        }
+    }
     fun sendPasswordResetEmail() {
         val email = _uiState.value.email.trim()
         if (email.isEmpty()) {
@@ -77,16 +98,40 @@ class LoginViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            val success = authRepository.sendPasswordResetEmail(email)
-            if (success) {
-                _uiState.update { it.copy(isLoading = false, userMessage = "Password reset email sent!") }
-            } else {
-                _uiState.update { it.copy(isLoading = false, errorMessage = "Email could not be sent") }
-            }
+            handleAuthResponse(
+                authRepository.sendPasswordResetEmail(email),
+                isLoginSuccess = false,
+                userMessage = "If an account exists for that email, a password reset link has been sent."
+            )
         }
     }
 
     fun clearMessages() {
         _uiState.update { it.copy(errorMessage = null, userMessage = null) }
+    }
+    private fun handleAuthResponse(
+        result: AuthResponse,
+        isLoginSuccess: Boolean = true,
+        userMessage: String? = null
+    ) {
+        when (result) {
+            AuthResponse.Success -> {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isLoginSuccess = isLoginSuccess,
+                        userMessage = userMessage
+                        )
+                }
+            }
+            is AuthResponse.Error -> {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = result.reason.toUserMessage()
+                    )
+                }
+            }
+        }
     }
 }
