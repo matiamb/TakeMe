@@ -62,7 +62,8 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             handleAuthResponse(
-                authRepository.login(email, password)
+                authRepository.login(email, password),
+                userMessage = "Welcome!"
             )
         }
     }
@@ -97,23 +98,30 @@ class LoginViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            val success = authRepository.sendPasswordResetEmail(email)
-            if (success) {
-                _uiState.update { it.copy(isLoading = false, userMessage = "Password reset email sent!") }
-            } else {
-                _uiState.update { it.copy(isLoading = false, errorMessage = "Email could not be sent") }
-            }
+            handleAuthResponse(
+                authRepository.sendPasswordResetEmail(email),
+                isLoginSuccess = false,
+                userMessage = "If an account exists for that email, a password reset link has been sent."
+            )
         }
     }
 
     fun clearMessages() {
         _uiState.update { it.copy(errorMessage = null, userMessage = null) }
     }
-    private fun handleAuthResponse(result: AuthResponse) {
+    private fun handleAuthResponse(
+        result: AuthResponse,
+        isLoginSuccess: Boolean = true,
+        userMessage: String? = null
+    ) {
         when (result) {
             AuthResponse.Success -> {
                 _uiState.update {
-                    it.copy(isLoading = false, isLoginSuccess = true)
+                    it.copy(
+                        isLoading = false,
+                        isLoginSuccess = isLoginSuccess,
+                        userMessage = userMessage
+                        )
                 }
             }
             is AuthResponse.Error -> {

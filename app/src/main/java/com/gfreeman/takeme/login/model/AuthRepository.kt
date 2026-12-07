@@ -18,7 +18,7 @@ interface AuthRepository {
     suspend fun login(email: String, password: String): AuthResponse
     suspend fun loginWithGoogle(idToken: String): AuthResponse
     suspend fun signup(email: String, password: String): AuthResponse
-    suspend fun sendPasswordResetEmail(email: String): Boolean
+    suspend fun sendPasswordResetEmail(email: String): AuthResponse
 }
 sealed interface AuthResponse{
     data object Success : AuthResponse

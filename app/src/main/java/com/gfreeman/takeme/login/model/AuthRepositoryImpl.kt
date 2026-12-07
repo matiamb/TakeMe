@@ -81,7 +81,16 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun sendPasswordResetEmail(email: String): Boolean = withContext(ioDispatcher) {
-        email.isNotEmpty()
+    override suspend fun sendPasswordResetEmail(email: String): AuthResponse = withContext(ioDispatcher) {
+        try {
+            firebaseAuth.sendPasswordResetEmail(email).await()
+            AuthResponse.Success
+        } catch (e: FirebaseAuthInvalidCredentialsException){
+            AuthResponse.Error(AuthError.INVALID_EMAIL)
+        } catch (e: FirebaseNetworkException){
+            AuthResponse.Error(AuthError.NETWORK)
+        } catch (e: FirebaseException){
+            AuthResponse.Error(AuthError.UNKNOWN)
+        }
     }
 }
