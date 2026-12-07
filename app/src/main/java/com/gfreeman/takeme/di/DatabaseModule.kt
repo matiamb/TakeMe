@@ -75,19 +75,4 @@ object DatabaseModule {
     ): FavoriteRepository {
         return FavoriteRepositoryImpl(favoritesDao)
     }
-
-    /**
-     * Provides ProfileRepository implementation.
-     */
-    @Provides
-    @Singleton
-    fun provideProfileRepository(
-        @ApplicationContext context: Context
-    ): ProfileRepository {
-        return ProfileRepositoryImpl(context)
-    }
-
-    /**
-     * Provides AuthRepository implementation.
-     */
 }

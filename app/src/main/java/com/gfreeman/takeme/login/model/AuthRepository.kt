@@ -1,6 +1,6 @@
 package com.gfreeman.takeme.login.model
 
-const val FAKE_LOGIN_PREFERENCES_KEY = "FAKE_LOGIN_PREFERENCES_KEY"
+
 enum class AuthError {
     INVALID_CREDENTIALS,
     INVALID_EMAIL,
@@ -19,6 +19,7 @@ interface AuthRepository {
     suspend fun loginWithGoogle(idToken: String): AuthResponse
     suspend fun signup(email: String, password: String): AuthResponse
     suspend fun sendPasswordResetEmail(email: String): AuthResponse
+    fun isUserLoggedIn(): Boolean
 }
 sealed interface AuthResponse{
     data object Success : AuthResponse

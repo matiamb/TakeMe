@@ -1,12 +1,14 @@
 package com.gfreeman.takeme.home.viewmodel.profile
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.gfreeman.takeme.home.model.profile.ProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -14,7 +16,8 @@ import javax.inject.Inject
  */
 data class ProfileUiState(
     val name: String = "",
-    val email: String = ""
+    val email: String = "",
+    val isLoggedOut: Boolean = false
 )
 
 /**
@@ -37,7 +40,8 @@ class ProfileViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 name = user.name,
-                email = user.email
+                email = user.email,
+                isLoggedOut = false
             )
         }
     }
@@ -46,6 +50,13 @@ class ProfileViewModel @Inject constructor(
      * Clears session preferences.
      */
     fun logOut() {
-        profileRepository.logOut()
+        viewModelScope.launch {
+            profileRepository.logOut()
+            _uiState.update {
+                it.copy(
+                    isLoggedOut = true
+                )
+            }
+        }
     }
 }

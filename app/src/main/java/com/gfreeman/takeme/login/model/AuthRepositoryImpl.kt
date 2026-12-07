@@ -93,4 +93,5 @@ class AuthRepositoryImpl @Inject constructor(
             AuthResponse.Error(AuthError.UNKNOWN)
         }
     }
+    override fun isUserLoggedIn(): Boolean = firebaseAuth.currentUser != null
 }

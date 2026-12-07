@@ -13,5 +13,5 @@ data class UserProfile(
  */
 interface ProfileRepository {
     fun getUserData(): UserProfile
-    fun logOut()
+    suspend fun logOut()
 }

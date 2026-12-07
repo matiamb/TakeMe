@@ -1,29 +1,50 @@
 package com.gfreeman.takeme.home.model.profile
 
 import android.content.Context
-import android.content.SharedPreferences
-import android.preference.PreferenceManager
-import androidx.core.content.edit
-import com.gfreeman.takeme.login.model.FAKE_LOGIN_PREFERENCES_KEY
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.exceptions.ClearCredentialException
+import com.google.firebase.auth.FirebaseAuth
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
  * Implementation of ProfileRepository handling logout & SharedPreferences operations.
  */
 class ProfileRepositoryImpl @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val firebaseAuth: FirebaseAuth
 ) : ProfileRepository {
 
     override fun getUserData(): UserProfile {
-        return UserProfile(
-            name = "User Name",
-            email = "user@example.com"
-        )
+        val currentUser = firebaseAuth.currentUser
+        if (currentUser != null){
+            val name = currentUser.displayName?.takeIf {
+                it.isNotBlank()
+            } ?: currentUser.email?.substringBefore("@") ?: "TakeMe User"
+            val email = currentUser.email ?: ""
+            return UserProfile(
+                name = name,
+                email = email
+            )
+        } else {
+            return UserProfile(
+                name = "Guest",
+                email = "Not signed in"
+            )
+        }
     }
 
-    override fun logOut() {
-        val sharedPreferences: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
-        sharedPreferences.edit { putBoolean(FAKE_LOGIN_PREFERENCES_KEY, false) }
+    override suspend fun logOut() {
+        withContext(Dispatchers.IO){
+            firebaseAuth.signOut()
+            try {
+                CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+            } catch (e: ClearCredentialException){
+
+            }
+        }
     }
 }
