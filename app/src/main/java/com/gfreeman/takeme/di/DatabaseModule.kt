@@ -11,8 +11,6 @@ import com.gfreeman.takeme.home.model.map.MapRepository
 import com.gfreeman.takeme.home.model.map.MapRepositoryImpl
 import com.gfreeman.takeme.home.model.profile.ProfileRepository
 import com.gfreeman.takeme.home.model.profile.ProfileRepositoryImpl
-import com.gfreeman.takeme.login.model.AuthRepository
-import com.gfreeman.takeme.login.model.AuthRepositoryImpl
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -92,11 +90,4 @@ object DatabaseModule {
     /**
      * Provides AuthRepository implementation.
      */
-    @Provides
-    @Singleton
-    fun provideAuthRepository(
-        @ApplicationContext context: Context
-    ): AuthRepository {
-        return AuthRepositoryImpl(context)
-    }
 }
