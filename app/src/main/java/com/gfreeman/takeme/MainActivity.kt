@@ -85,7 +85,7 @@ fun TakeMeNavHost() {
                 viewModel = signupViewModel,
                 onSignupSuccess = {
                     navController.navigate("home") {
-                        popUpTo("signup") { inclusive = true }
+                        popUpTo("login") { inclusive = true }
                     }
                 },
                 onLoginClick = {

@@ -17,9 +17,8 @@ enum class AuthError {
 interface AuthRepository {
     suspend fun login(email: String, password: String): AuthResponse
     suspend fun loginWithGoogle(idToken: String): AuthResponse
-    suspend fun signup(email: String, password: String): Boolean
+    suspend fun signup(email: String, password: String): AuthResponse
     suspend fun sendPasswordResetEmail(email: String): Boolean
-    fun saveSession()
 }
 sealed interface AuthResponse{
     data object Success : AuthResponse

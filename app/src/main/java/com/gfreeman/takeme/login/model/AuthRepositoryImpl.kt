@@ -9,6 +9,8 @@ import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.GoogleAuthProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -62,16 +64,24 @@ class AuthRepositoryImpl @Inject constructor(
         }
 
 
-    override suspend fun signup(email: String, password: String): Boolean = withContext(ioDispatcher) {
-        email.isNotEmpty() && password.isNotEmpty()
+    override suspend fun signup(email: String, password: String): AuthResponse = withContext(ioDispatcher) {
+        try {
+            firebaseAuth.createUserWithEmailAndPassword(email, password).await()
+            AuthResponse.Success
+        } catch (e: FirebaseAuthWeakPasswordException){
+            AuthResponse.Error(AuthError.WEAK_PASSWORD)
+        } catch (e: FirebaseAuthInvalidCredentialsException){
+            AuthResponse.Error(AuthError.INVALID_EMAIL)
+        } catch (e: FirebaseAuthUserCollisionException){
+            AuthResponse.Error(AuthError.EMAIL_ALREADY_IN_USE)
+        } catch (e: FirebaseNetworkException){
+            AuthResponse.Error(AuthError.NETWORK)
+        } catch (e: FirebaseException){
+            AuthResponse.Error(AuthError.UNKNOWN)
+        }
     }
 
     override suspend fun sendPasswordResetEmail(email: String): Boolean = withContext(ioDispatcher) {
         email.isNotEmpty()
-    }
-
-    override fun saveSession() {
-        val sharedPreferences: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
-        sharedPreferences.edit().putBoolean(FAKE_LOGIN_PREFERENCES_KEY, true).apply()
     }
 }
