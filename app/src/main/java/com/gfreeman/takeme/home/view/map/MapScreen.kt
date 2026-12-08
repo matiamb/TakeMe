@@ -75,11 +75,11 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.Point
-import com.gfreeman.takeme.home.viewmodel.map.MapUiState
 import com.gfreeman.takeme.home.viewmodel.map.MapViewModel
 import com.gfreeman.takeme.home.viewmodel.map.NavigationUiState
 import com.gfreeman.takeme.home.viewmodel.map.RouteDeviationState
 import com.gfreeman.takeme.home.viewmodel.map.RouteLoadingSource
+import com.gfreeman.takeme.home.viewmodel.map.SearchUiState
 import com.gfreeman.takeme.home.viewmodel.map.hasRoute
 import com.gfreeman.takeme.home.viewmodel.map.routePointsOrEmpty
 import org.maplibre.android.MapLibre
@@ -239,7 +239,8 @@ fun MapScreen(
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
             FabColumn(
-                uiState = uiState,
+                showCancelButton = hasRoute || uiState.selectedPoint != null,
+                isCenteringLocation = uiState.isCenteringLocation,
                 onCancelRoute = {
                     if (hasRoute){
                         viewModel.cancelRoute(context)
@@ -355,7 +356,9 @@ fun MapScreen(
 
             // 3. Floating Search Overlay
             SearchBar(
-                uiState = uiState,
+                searchState = uiState.search,
+                isLoadingSearchRoute = uiState.routeLoadingSource == RouteLoadingSource.SEARCH,
+                isLoadingRoute = uiState.isLoadingRoute,
                 onValueChange = { text ->
                     viewModel.onSearchQueryChanged(text)
                 },
@@ -439,7 +442,9 @@ fun MapScreen(
 
 @Composable
 fun SearchBar(
-    uiState: MapUiState,
+    searchState: SearchUiState,
+    isLoadingSearchRoute: Boolean,
+    isLoadingRoute: Boolean,
     onValueChange: (String) -> Unit,
     onClearSearchClicked: () -> Unit,
     onDestinationSelected: (Place) -> Unit,
@@ -453,13 +458,13 @@ fun SearchBar(
     ) {
         val focusManager = LocalFocusManager.current
         OutlinedTextField(
-            value = uiState.search.query,
+            value = searchState.query,
             onValueChange = { text ->
                 onValueChange(text)
             },
             placeholder = { Text("Search places or destination...") },
             leadingIcon = {
-                if (uiState.search.isSearching || uiState.routeLoadingSource == RouteLoadingSource.SEARCH) {
+                if (searchState.isSearching || isLoadingSearchRoute) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                 } else {
                     Icon(
@@ -470,7 +475,7 @@ fun SearchBar(
                 }
             },
             trailingIcon = {
-                if (uiState.search.query.isNotEmpty()) {
+                if (searchState.query.isNotEmpty()) {
                     IconButton(onClick = onClearSearchClicked) {
                         Icon(imageVector = Icons.Default.Close, contentDescription = "Clear Search")
                     }
@@ -492,7 +497,7 @@ fun SearchBar(
 
         // Search Results Dropdown List
         AnimatedVisibility(
-            visible = uiState.search.results.isNotEmpty() && !uiState.isLoadingRoute,
+            visible = searchState.results.isNotEmpty() && !isLoadingRoute,
             enter = fadeIn(),
             exit = fadeOut()
         ) {
@@ -508,11 +513,11 @@ fun SearchBar(
                         .fillMaxWidth()
                         .height(240.dp)
                 ) {
-                    items(uiState.search.results) { result ->
+                    items(searchState.results) { result ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = !uiState.isLoadingRoute) {
+                                .clickable(enabled = !isLoadingRoute) {
                                     onDestinationSelected(result.place)
                                     focusManager.clearFocus()
                                 }
@@ -551,7 +556,8 @@ fun SearchBar(
 
 @Composable
 fun FabColumn(
-    uiState: MapUiState,
+    showCancelButton: Boolean,
+    isCenteringLocation: Boolean,
     onCancelRoute: () -> Unit,
     onWeatherFabClicked: () -> Unit,
     onMyLocationClicked: () -> Unit,
@@ -565,7 +571,7 @@ fun FabColumn(
             modifier = modifier
         ) {
             // Cancel Route FAB
-            if (uiState.navigation.hasRoute || uiState.selectedPoint != null) {
+            if (showCancelButton) {
                 SmallFloatingActionButton(
                     onClick = onCancelRoute,
                     containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -578,9 +584,9 @@ fun FabColumn(
                 }
             }
             SmallFloatingActionButton(
-                onClick = { if (!uiState.isCenteringLocation) onMyLocationClicked() },
+                onClick = { if (!isCenteringLocation) onMyLocationClicked() },
             ) {
-                if (uiState.isCenteringLocation){
+                if (isCenteringLocation){
                     val composition by rememberLottieComposition(
                         LottieCompositionSpec.RawRes(R.raw.location_loading)
                     )
