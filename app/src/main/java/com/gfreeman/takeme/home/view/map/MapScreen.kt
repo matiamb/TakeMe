@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,6 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -74,6 +77,7 @@ import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.Point
 import com.gfreeman.takeme.home.viewmodel.map.MapUiState
 import com.gfreeman.takeme.home.viewmodel.map.MapViewModel
+import com.gfreeman.takeme.home.viewmodel.map.RouteDeviationState
 import com.gfreeman.takeme.home.viewmodel.map.RouteLoadingSource
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -399,6 +403,26 @@ fun MapScreen(
                     }
                 )
             }
+            // Keep the last visible deviation state so the banner animates out smoothly when
+            // transitioning back to ON_ROUTE instead of vanishing on the first exit frame.
+            var lastDeviationState by remember { mutableStateOf(RouteDeviationState.OFF_ROUTE) }
+            if (uiState.routeDeviationState != RouteDeviationState.ON_ROUTE) {
+                lastDeviationState = uiState.routeDeviationState
+            }
+            AnimatedVisibility(
+                visible = uiState.isNavigationActive &&
+                    uiState.routeDeviationState != RouteDeviationState.ON_ROUTE,
+                enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp)
+            ) {
+                OffRouteBanner(
+                    deviationState = lastDeviationState,
+                    onRecalculateClick = { viewModel.recalculateRoute() }
+                )
+            }
         }
     }
 }
@@ -608,6 +632,69 @@ fun MapActionFab(
         modifier = modifier
     )
 }
+
+/**
+ * Non-blocking navigation banner shown when the user deviates from the active route or while
+ * a replacement route is being recalculated.
+ */
+@Composable
+private fun OffRouteBanner(
+    deviationState: RouteDeviationState,
+    onRecalculateClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            when (deviationState) {
+                RouteDeviationState.OFF_ROUTE -> {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Off route",
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Button(
+                        onClick = onRecalculateClick,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text(text = "Recalculate")
+                    }
+                }
+                RouteDeviationState.RECALCULATING -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Recalculating route...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                RouteDeviationState.ON_ROUTE -> Unit
+            }
+        }
+    }
+}
+
 private fun formatDistance(distanceMeters: Double): String {
     val roundedMeters = distanceMeters.roundToInt()
     return when {
