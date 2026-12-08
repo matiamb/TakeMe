@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
+private const val TAG = "FirestoreFavoritesDataSource"
 private const val COLLECTION_USERS = "users"
 private const val COLLECTION_FAVORITES = "favorites"
 private const val FIELD_CREATED_AT = "createdAt"
@@ -34,7 +35,7 @@ class FirestoreFavoritesDataSource(
             .orderBy(FIELD_CREATED_AT, Query.Direction.DESCENDING)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.e("Mati", "Error from Firestore favorites listener", error)
+                    Log.e(TAG, "Error from Firestore favorites listener", error)
                     if (!hasEmitted) {
                         hasEmitted = true
                         trySend(emptyList())
@@ -62,8 +63,10 @@ class FirestoreFavoritesDataSource(
             documentRef.set(favoriteRoute.toFirestoreDto()).await()
             documentRef.id
         } catch (e: FirebaseFirestoreException){
+            Log.e(TAG, "Firestore error saving favorite route", e)
             null
         } catch (e: FirebaseException){
+            Log.e(TAG, "Firebase error saving favorite route", e)
             null
         }
     }
@@ -72,8 +75,10 @@ class FirestoreFavoritesDataSource(
             userFavoritesCollection(uid).document(routeId).delete().await()
             ResultOk
         } catch (e: FirebaseFirestoreException){
+            Log.e(TAG, "Firestore error deleting favorite route", e)
             ResultError
         } catch (e: FirebaseException){
+            Log.e(TAG, "Firebase error deleting favorite route", e)
             ResultError
         }
     }
@@ -86,8 +91,10 @@ class FirestoreFavoritesDataSource(
                 snapshot.toObject(FirestoreFavoriteRoute::class.java)?.toDomain(snapshot.id)
             }
         } catch (e: FirebaseFirestoreException){
+            Log.e(TAG, "Firestore error finding favorite route", e)
             null
         } catch (e: FirebaseException){
+            Log.e(TAG, "Firebase error finding favorite route", e)
             null
         }
     }

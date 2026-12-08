@@ -1,6 +1,5 @@
 [versions]
 agp = "9.5.0"
-androidSdk = "13.8.0"
 artifactid = "version"
 coilCompose = "3.6.3"
 coilNetworkOkhttp = "3.6.3"
@@ -39,7 +38,6 @@ credentials = "1.6.0"
 googleid = "1.2.1"
 
 [libraries]
-android-sdk = { module = "org.maplibre.gl:android-sdk", version.ref = "androidSdk" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-room-compiler = { module = "androidx.room:room-compiler" }
 androidx-room-runtime = { module = "androidx.room:room-runtime" }

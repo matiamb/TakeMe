@@ -7,10 +7,11 @@ import com.gfreeman.takeme.home.model.db.FavoritesDao
 import com.gfreeman.takeme.home.model.db.FavoritesDatabase
 import com.gfreeman.takeme.home.model.favs.FavoriteRepository
 import com.gfreeman.takeme.home.model.favs.FavoriteRepositoryImpl
+import com.gfreeman.takeme.home.model.favs.remote.FirestoreFavoritesDataSource
 import com.gfreeman.takeme.home.model.map.MapRepository
 import com.gfreeman.takeme.home.model.map.MapRepositoryImpl
-import com.gfreeman.takeme.home.model.profile.ProfileRepository
-import com.gfreeman.takeme.home.model.profile.ProfileRepositoryImpl
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -71,8 +72,22 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideFavoriteRepository(
-        favoritesDao: FavoritesDao
+        favoritesDao: FavoritesDao,
+        firestoreDataSource: FirestoreFavoritesDataSource,
+        firebaseAuth: FirebaseAuth
     ): FavoriteRepository {
-        return FavoriteRepositoryImpl(favoritesDao)
+        return FavoriteRepositoryImpl(
+            favoritesDao,
+            firestoreDataSource,
+            firebaseAuth
+        )
     }
+    @Provides
+    @Singleton
+    fun provideFirebaseFirestore(): FirebaseFirestore = FirebaseFirestore.getInstance()
+    @Provides
+    @Singleton
+    fun provideFirestoreFavoritesDataSource(
+        firestore: FirebaseFirestore
+    ): FirestoreFavoritesDataSource = FirestoreFavoritesDataSource(firestore)
 }
