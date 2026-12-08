@@ -1,6 +1,5 @@
 package com.gfreeman.takeme.home.model.favs
 
-import com.gfreeman.takeme.home.model.db.entities.FavoriteRoute
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -12,9 +11,9 @@ import kotlinx.coroutines.flow.Flow
  */
 interface FavoriteRepository {
     fun observeFavorites(): Flow<List<FavoriteRoute>>
-    suspend fun deleteFavoriteRoute(id: Int): ResultDBOperation
-    suspend fun findFavById(id: Int): FavoriteRoute
-    suspend fun saveFavoriteRoute(favoriteRoute: FavoriteRoute): Int
+    suspend fun deleteFavoriteRoute(id: String): ResultDBOperation
+    suspend fun findFavById(id: String): FavoriteRoute?
+    suspend fun saveFavoriteRoute(favoriteRoute: FavoriteRoute): String?
 }
 
 sealed class ResultDBOperation

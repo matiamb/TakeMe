@@ -33,7 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.gfreeman.takeme.home.model.db.entities.FavoriteRoute
+import com.gfreeman.takeme.home.model.favs.FavoriteRoute
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.viewmodel.favs.FavoritesUiState
 import com.gfreeman.takeme.home.viewmodel.favs.FavoritesViewModel

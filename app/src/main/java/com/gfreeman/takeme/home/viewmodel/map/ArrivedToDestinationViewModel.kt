@@ -2,8 +2,10 @@ package com.gfreeman.takeme.home.viewmodel.map
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gfreeman.takeme.home.model.db.entities.FavoriteRoute
 import com.gfreeman.takeme.home.model.favs.FavoriteRepository
+import com.gfreeman.takeme.home.model.favs.FavoriteRoute
+import com.gfreeman.takeme.home.model.favs.ResultError
+import com.gfreeman.takeme.home.model.favs.ResultOk
 import com.gfreeman.takeme.home.model.map.Place
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +42,7 @@ class ArrivedToDestinationViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ArrivedToDestinationUiState())
     val uiState: StateFlow<ArrivedToDestinationUiState> = _uiState.asStateFlow()
-    private var savedFavoriteId: Int? = null
+    private var savedFavoriteId: String? = null
 
     fun setPlaces(start: Place?, finish: Place?) {
         savedFavoriteId = null
@@ -125,14 +127,27 @@ class ArrivedToDestinationViewModel @Inject constructor(
                         date = currentDate
                     )
                 )
-                savedFavoriteId = resultId
-                // Save route to DB
-                _uiState.update { it.copy(userMessage = "Route saved to favorites!") }
+                if (resultId != null){
+                    savedFavoriteId = resultId
+                    // Save route to DB
+                    _uiState.update { it.copy(userMessage = "Route saved to favorites!") }
+                } else {
+                    _uiState.update { it.copy(
+                        isFavorite = false,
+                        errorMessage = "Could not save favorite route."
+                    ) }
+                }
             } else {
-                if (savedFavoriteId != null) {
-                    favoriteRepository.deleteFavoriteRoute(savedFavoriteId!!)
+                val idToDelete = savedFavoriteId ?: return@launch
+                val result = favoriteRepository.deleteFavoriteRoute(idToDelete)
+                if (result == ResultOk){
                     savedFavoriteId = null
                     _uiState.update { it.copy(userMessage = "Route removed from favorites!") }
+                } else if (result == ResultError){
+                    _uiState.update { it.copy(
+                        isFavorite = true,
+                        errorMessage = "Could not remove favorite route."
+                    ) }
                 }
             }
         }
