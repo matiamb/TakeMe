@@ -355,7 +355,7 @@ class MapViewModel @Inject constructor(
                     destination = destination
                 )
 
-                // Ignore stale responses if the user cancelled, arrived, or changed destination.
+                // Ignore stale responses if the user canceled, arrived, or changed destination.
                 val latestState = _uiState.value
                 if (!latestState.isNavigationActive || latestState.destinationPlace != destination) {
                     return@launch
