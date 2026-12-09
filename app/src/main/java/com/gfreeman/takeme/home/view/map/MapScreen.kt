@@ -158,7 +158,7 @@ fun MapScreen(
             )
 
             // Floating Search Overlay
-            SearchBar(
+            MapSearchBar(
                 searchState = uiState.search,
                 isLoadingSearchRoute = uiState.routeLoadingSource == RouteLoadingSource.SEARCH,
                 isLoadingRoute = uiState.isLoadingRoute,
@@ -300,7 +300,7 @@ private fun MapBottomOverlay(
 }
 
 @Composable
-fun SearchBar(
+fun MapSearchBar(
     searchState: SearchUiState,
     isLoadingSearchRoute: Boolean,
     isLoadingRoute: Boolean,
