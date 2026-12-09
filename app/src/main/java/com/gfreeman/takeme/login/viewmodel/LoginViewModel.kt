@@ -2,7 +2,6 @@ package com.gfreeman.takeme.login.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gfreeman.takeme.login.model.AuthError
 import com.gfreeman.takeme.login.model.AuthRepository
 import com.gfreeman.takeme.login.model.AuthResponse
 import com.gfreeman.takeme.login.model.GoogleSignInError
