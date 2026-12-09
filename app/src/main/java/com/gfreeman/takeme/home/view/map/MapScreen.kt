@@ -75,10 +75,13 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.Point
-import com.gfreeman.takeme.home.viewmodel.map.MapUiState
 import com.gfreeman.takeme.home.viewmodel.map.MapViewModel
+import com.gfreeman.takeme.home.viewmodel.map.NavigationUiState
 import com.gfreeman.takeme.home.viewmodel.map.RouteDeviationState
 import com.gfreeman.takeme.home.viewmodel.map.RouteLoadingSource
+import com.gfreeman.takeme.home.viewmodel.map.SearchUiState
+import com.gfreeman.takeme.home.viewmodel.map.hasRoute
+import com.gfreeman.takeme.home.viewmodel.map.routePointsOrEmpty
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -101,6 +104,14 @@ fun MapScreen(
     onArrived: (Place?, Place) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val navigation = uiState.navigation
+    val activeNavigation = navigation as? NavigationUiState.Active
+    val isNavigationActive = activeNavigation != null
+    val hasRoute = navigation.hasRoute
+    val routePoints = navigation.routePointsOrEmpty
+    val remainingRoutePoints = activeNavigation?.remainingRoutePoints ?: routePoints
+    val userBearing = activeNavigation?.bearing
+    val deviationState = activeNavigation?.deviationState ?: RouteDeviationState.ON_ROUTE
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapsManager = MapsManager
@@ -125,38 +136,37 @@ fun MapScreen(
     }
 
     // Update polyline route on map whenever routePoints changes
-    LaunchedEffect(uiState.routePoints, currentStyle, mapLibreMap) {
+    LaunchedEffect(routePoints, currentStyle, mapLibreMap) {
         val style = currentStyle
         val map = mapLibreMap
-        if (map != null && style != null && uiState.routePoints.isNotEmpty()) {
-            val routeToDraw = if (uiState.isNavigationActive && uiState.remainingRoutePoints.size >= 2) {
-                uiState.remainingRoutePoints
+        if (map != null && style != null && routePoints.isNotEmpty()) {
+            val routeToDraw = if (isNavigationActive && remainingRoutePoints.size >= 2) {
+                remainingRoutePoints
             } else {
-                uiState.routePoints
+                routePoints
             }
             MapsManager.addRouteToMap(routeToDraw, style, context)
-            if (!uiState.isNavigationActive) {
-                MapsManager.fitCameraToRoute(map, route = uiState.routePoints, context = context)
+            if (!isNavigationActive) {
+                MapsManager.fitCameraToRoute(map, route = routePoints, context = context)
             }
         } else if (style != null && style.getSourceAs<GeoJsonSource>("route-source") != null) {
             MapsManager.clearRoute(style)
         }
     }
     //updates the route blueline to the user movements
-    LaunchedEffect(uiState.remainingRoutePoints, currentStyle) {
+    LaunchedEffect(remainingRoutePoints, currentStyle) {
         val style = currentStyle
-        val remainingRoute = uiState.remainingRoutePoints
-        if (style != null && remainingRoute.size >= 2) {
-            MapsManager.updateRouteOnMap(remainingRoute, style)
+        if (style != null && remainingRoutePoints.size >= 2) {
+            MapsManager.updateRouteOnMap(remainingRoutePoints, style)
         }
     }
-    LaunchedEffect(uiState.isNavigationActive, mapLibreMap, currentStyle) {
+    LaunchedEffect(isNavigationActive, mapLibreMap, currentStyle) {
         val map = mapLibreMap
         val style = currentStyle
         if (map != null && style != null) {
-            if (uiState.isNavigationActive) {
+            if (isNavigationActive) {
                 uiState.userLocation?.let { loc ->
-                    mapsManager.enterNavigationCamera(map, style, loc, uiState.userBearing, context)
+                    mapsManager.enterNavigationCamera(map, style, loc, userBearing, context)
                 }
                 wasNavigationActive = true
             } else if (wasNavigationActive) {
@@ -171,14 +181,14 @@ fun MapScreen(
             viewModel.onWeatherNavigationHandled()
         }
     }
-    LaunchedEffect(mapLibreMap, currentStyle, uiState.userLocation, uiState.userBearing) {
+    LaunchedEffect(mapLibreMap, currentStyle, uiState.userLocation, userBearing) {
         val map = mapLibreMap
         val style = currentStyle
         val userLoc = uiState.userLocation
         if(map != null && style != null && userLoc != null) {
-            mapsManager.updateLocationPuck(map, style, userLoc, context, uiState.userBearing)
+            mapsManager.updateLocationPuck(map, style, userLoc, context, userBearing)
         }
-        if (map != null && style != null && uiState.routePoints.isEmpty() && !hasCenteredOnce) {
+        if (map != null && style != null && routePoints.isEmpty() && !hasCenteredOnce) {
             mapsManager.enableLocationComponent(map, style, context)
             if (userLoc != null) {
                 map.animateCamera(
@@ -229,9 +239,10 @@ fun MapScreen(
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
             FabColumn(
-                uiState = uiState,
+                showCancelButton = hasRoute || uiState.selectedPoint != null,
+                isCenteringLocation = uiState.isCenteringLocation,
                 onCancelRoute = {
-                    if (uiState.isNavigating){
+                    if (hasRoute){
                         viewModel.cancelRoute(context)
                     } else {
                         viewModel.clearSelectedPoint()
@@ -270,7 +281,7 @@ fun MapScreen(
                                 val userLoc = uiState.userLocation
                                 // Enable location blue dot and pulse ring
                                 mapsManager.enableLocationComponent(map, style, context)
-                                if (!uiState.isNavigationActive) {
+                                if (!isNavigationActive) {
                                     if (userLoc == null){
                                         map.cameraPosition = CameraPosition.Builder()
                                             .target(
@@ -336,8 +347,8 @@ fun MapScreen(
                 }
             }
             val view = LocalView.current
-            DisposableEffect(view, uiState.isNavigationActive) {
-                view.keepScreenOn = uiState.isNavigationActive
+            DisposableEffect(view, isNavigationActive) {
+                view.keepScreenOn = isNavigationActive
                 onDispose {
                     view.keepScreenOn = false
                 }
@@ -345,7 +356,9 @@ fun MapScreen(
 
             // 3. Floating Search Overlay
             SearchBar(
-                uiState = uiState,
+                searchState = uiState.search,
+                isLoadingSearchRoute = uiState.routeLoadingSource == RouteLoadingSource.SEARCH,
+                isLoadingRoute = uiState.isLoadingRoute,
                 onValueChange = { text ->
                     viewModel.onSearchQueryChanged(text)
                 },
@@ -366,7 +379,7 @@ fun MapScreen(
                 modifier = Modifier.padding(paddingValues)
             )
             AnimatedVisibility(
-                visible = !uiState.isNavigating && uiState.selectedPoint != null,
+                visible = !hasRoute && uiState.selectedPoint != null,
                 enter = fadeIn() + slideInVertically { it  },
                 exit = fadeOut() + slideOutVertically { it },
                 modifier = Modifier
@@ -389,7 +402,7 @@ fun MapScreen(
                 )
             }
             AnimatedVisibility(
-                visible = uiState.isNavigating && !uiState.isNavigationActive,
+                visible = navigation is NavigationUiState.Preview,
                 enter = fadeIn() + slideInVertically { it  },
                 exit = fadeOut() + slideOutVertically { it },
                 modifier = Modifier
@@ -406,12 +419,12 @@ fun MapScreen(
             // Keep the last visible deviation state so the banner animates out smoothly when
             // transitioning back to ON_ROUTE instead of vanishing on the first exit frame.
             var lastDeviationState by remember { mutableStateOf(RouteDeviationState.OFF_ROUTE) }
-            if (uiState.routeDeviationState != RouteDeviationState.ON_ROUTE) {
-                lastDeviationState = uiState.routeDeviationState
+            if (deviationState != RouteDeviationState.ON_ROUTE) {
+                lastDeviationState = deviationState
             }
             AnimatedVisibility(
-                visible = uiState.isNavigationActive &&
-                    uiState.routeDeviationState != RouteDeviationState.ON_ROUTE,
+                visible = isNavigationActive &&
+                    deviationState != RouteDeviationState.ON_ROUTE,
                 enter = fadeIn() + slideInVertically { it },
                 exit = fadeOut() + slideOutVertically { it },
                 modifier = Modifier
@@ -429,7 +442,9 @@ fun MapScreen(
 
 @Composable
 fun SearchBar(
-    uiState: MapUiState,
+    searchState: SearchUiState,
+    isLoadingSearchRoute: Boolean,
+    isLoadingRoute: Boolean,
     onValueChange: (String) -> Unit,
     onClearSearchClicked: () -> Unit,
     onDestinationSelected: (Place) -> Unit,
@@ -443,13 +458,13 @@ fun SearchBar(
     ) {
         val focusManager = LocalFocusManager.current
         OutlinedTextField(
-            value = uiState.searchQuery,
+            value = searchState.query,
             onValueChange = { text ->
                 onValueChange(text)
             },
             placeholder = { Text("Search places or destination...") },
             leadingIcon = {
-                if (uiState.isSearching || uiState.routeLoadingSource == RouteLoadingSource.SEARCH) {
+                if (searchState.isSearching || isLoadingSearchRoute) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                 } else {
                     Icon(
@@ -460,7 +475,7 @@ fun SearchBar(
                 }
             },
             trailingIcon = {
-                if (uiState.searchQuery.isNotEmpty()) {
+                if (searchState.query.isNotEmpty()) {
                     IconButton(onClick = onClearSearchClicked) {
                         Icon(imageVector = Icons.Default.Close, contentDescription = "Clear Search")
                     }
@@ -482,7 +497,7 @@ fun SearchBar(
 
         // Search Results Dropdown List
         AnimatedVisibility(
-            visible = uiState.searchResults.isNotEmpty() && !uiState.isLoadingRoute,
+            visible = searchState.results.isNotEmpty() && !isLoadingRoute,
             enter = fadeIn(),
             exit = fadeOut()
         ) {
@@ -498,11 +513,11 @@ fun SearchBar(
                         .fillMaxWidth()
                         .height(240.dp)
                 ) {
-                    items(uiState.searchResults) { result ->
+                    items(searchState.results) { result ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = !uiState.isLoadingRoute) {
+                                .clickable(enabled = !isLoadingRoute) {
                                     onDestinationSelected(result.place)
                                     focusManager.clearFocus()
                                 }
@@ -541,7 +556,8 @@ fun SearchBar(
 
 @Composable
 fun FabColumn(
-    uiState: MapUiState,
+    showCancelButton: Boolean,
+    isCenteringLocation: Boolean,
     onCancelRoute: () -> Unit,
     onWeatherFabClicked: () -> Unit,
     onMyLocationClicked: () -> Unit,
@@ -555,7 +571,7 @@ fun FabColumn(
             modifier = modifier
         ) {
             // Cancel Route FAB
-            if (uiState.isNavigating || uiState.selectedPoint != null) {
+            if (showCancelButton) {
                 SmallFloatingActionButton(
                     onClick = onCancelRoute,
                     containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -568,9 +584,9 @@ fun FabColumn(
                 }
             }
             SmallFloatingActionButton(
-                onClick = { if (!uiState.isCenteringLocation) onMyLocationClicked() },
+                onClick = { if (!isCenteringLocation) onMyLocationClicked() },
             ) {
-                if (uiState.isCenteringLocation){
+                if (isCenteringLocation){
                     val composition by rememberLottieComposition(
                         LottieCompositionSpec.RawRes(R.raw.location_loading)
                     )
