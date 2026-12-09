@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -91,28 +92,32 @@ fun ProfileScreen(
                 iconRes = R.drawable.user_settings_item,
                 title = "Edit Profile",
                 subtitle = "Name, phone, email",
-                onClick = { /* Handle Edit Profile */ }
+                onClick = { /* Handle Edit Profile */ },
+                enabled = !uiState.isLoggingOut
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             ProfileOptionItem(
                 iconRes = R.drawable.key_password_settings,
                 title = "Change Password",
                 subtitle = "Change account password",
-                onClick = { /* Handle Change Password */ }
+                onClick = { /* Handle Change Password */ },
+                enabled = !uiState.isLoggingOut
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             ProfileOptionItem(
                 iconRes = R.drawable.user_terms_settings,
                 title = "Terms of Use",
                 subtitle = "Legal and privacy",
-                onClick = { /* Handle Terms */ }
+                onClick = { /* Handle Terms */ },
+                enabled = !uiState.isLoggingOut
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             ProfileOptionItem(
                 iconRes = R.drawable.credit_card_settings,
                 title = "Add Card",
                 subtitle = "Manage payment methods",
-                onClick = { /* Handle Add Card */ }
+                onClick = { /* Handle Add Card */ },
+                enabled = !uiState.isLoggingOut
             )
         }
 
@@ -124,23 +129,27 @@ fun ProfileScreen(
                 iconRes = R.drawable.notification_settings,
                 title = "Notifications",
                 subtitle = "Push and email notifications",
-                onClick = { /* Handle Notifications */ }
+                onClick = { /* Handle Notifications */ },
+                enabled = !uiState.isLoggingOut
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             ProfileOptionItem(
                 iconRes = R.drawable.help_settings,
                 title = "FAQ & Support",
                 subtitle = "Help center and contact us",
-                onClick = { /* Handle FAQ */ }
+                onClick = { /* Handle FAQ */ },
+                enabled = !uiState.isLoggingOut
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             ProfileOptionItem(
                 iconRes = R.drawable.user_logout_settings,
                 title = "Log Out",
-                subtitle = "Log out from this device",
+                subtitle = if (uiState.isLoggingOut) "Logging out..." else "Log out from this device",
                 onClick = {
                     viewModel.logOut()
-                }
+                },
+                enabled = !uiState.isLoggingOut,
+                isLoading = uiState.isLoggingOut
             )
         }
     }
@@ -230,12 +239,14 @@ fun ProfileOptionItem(
     iconRes: Int,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    isLoading: Boolean = false
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .clickable(enabled = enabled && !isLoading) { onClick() }
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -257,10 +268,17 @@ fun ProfileOptionItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = "Navigate",
-            tint = MaterialTheme.colorScheme.outline
-        )
+        if (isLoading){
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                strokeWidth = 2.dp
+            )
+        } else {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "Navigate",
+                tint = MaterialTheme.colorScheme.outline
+            )
+        }
     }
 }

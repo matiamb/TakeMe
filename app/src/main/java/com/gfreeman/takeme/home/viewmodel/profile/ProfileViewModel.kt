@@ -18,7 +18,8 @@ data class ProfileUiState(
     val name: String = "",
     val email: String = "",
     val profilePic: String? = null,
-    val isLoggedOut: Boolean = false
+    val isLoggedOut: Boolean = false,
+    val isLoggingOut: Boolean = false
 )
 
 /**
@@ -52,6 +53,12 @@ class ProfileViewModel @Inject constructor(
      * Clears session preferences.
      */
     fun logOut() {
+        if (_uiState.value.isLoggingOut || _uiState.value.isLoggedOut) return
+        _uiState.update {
+            it.copy(
+                isLoggingOut = true
+            )
+        }
         viewModelScope.launch {
             profileRepository.logOut()
             _uiState.update {
