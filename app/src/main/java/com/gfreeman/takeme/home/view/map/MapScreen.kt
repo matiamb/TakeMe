@@ -63,10 +63,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -81,15 +77,6 @@ import com.gfreeman.takeme.home.viewmodel.map.RouteDeviationState
 import com.gfreeman.takeme.home.viewmodel.map.RouteLoadingSource
 import com.gfreeman.takeme.home.viewmodel.map.SearchUiState
 import com.gfreeman.takeme.home.viewmodel.map.hasRoute
-import com.gfreeman.takeme.home.viewmodel.map.routePointsOrEmpty
-import org.maplibre.android.MapLibre
-import org.maplibre.android.camera.CameraPosition
-import org.maplibre.android.camera.CameraUpdateFactory
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.MapView
-import org.maplibre.android.maps.Style
-import org.maplibre.android.style.sources.GeoJsonSource
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -108,71 +95,15 @@ fun MapScreen(
     val activeNavigation = navigation as? NavigationUiState.Active
     val isNavigationActive = activeNavigation != null
     val hasRoute = navigation.hasRoute
-    val routePoints = navigation.routePointsOrEmpty
-    val remainingRoutePoints = activeNavigation?.remainingRoutePoints ?: routePoints
-    val userBearing = activeNavigation?.bearing
     val deviationState = activeNavigation?.deviationState ?: RouteDeviationState.ON_ROUTE
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val mapsManager = MapsManager
-
-    var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
-    var currentStyle by remember { mutableStateOf<Style?>(null) }
-    val mapView = remember {
-        MapLibre.getInstance(context)
-        MapView(context).apply {
-            onCreate(null)
-        }
-    }
-    var hasCenteredOnce by remember { mutableStateOf(false) }
-    var wasNavigationActive by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+
     // Toast error observer
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { msg ->
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             viewModel.clearMessages()
-        }
-    }
-
-    // Update polyline route on map whenever routePoints changes
-    LaunchedEffect(routePoints, currentStyle, mapLibreMap) {
-        val style = currentStyle
-        val map = mapLibreMap
-        if (map != null && style != null && routePoints.isNotEmpty()) {
-            val routeToDraw = if (isNavigationActive && remainingRoutePoints.size >= 2) {
-                remainingRoutePoints
-            } else {
-                routePoints
-            }
-            MapsManager.addRouteToMap(routeToDraw, style, context)
-            if (!isNavigationActive) {
-                MapsManager.fitCameraToRoute(map, route = routePoints, context = context)
-            }
-        } else if (style != null && style.getSourceAs<GeoJsonSource>("route-source") != null) {
-            MapsManager.clearRoute(style)
-        }
-    }
-    //updates the route blueline to the user movements
-    LaunchedEffect(remainingRoutePoints, currentStyle) {
-        val style = currentStyle
-        if (style != null && remainingRoutePoints.size >= 2) {
-            MapsManager.updateRouteOnMap(remainingRoutePoints, style)
-        }
-    }
-    LaunchedEffect(isNavigationActive, mapLibreMap, currentStyle) {
-        val map = mapLibreMap
-        val style = currentStyle
-        if (map != null && style != null) {
-            if (isNavigationActive) {
-                uiState.userLocation?.let { loc ->
-                    mapsManager.enterNavigationCamera(map, style, loc, userBearing, context)
-                }
-                wasNavigationActive = true
-            } else if (wasNavigationActive) {
-                mapsManager.exitNavigationCamera(map)
-                wasNavigationActive = false
-            }
         }
     }
     LaunchedEffect(uiState.navigateToWeather) {
@@ -181,57 +112,9 @@ fun MapScreen(
             viewModel.onWeatherNavigationHandled()
         }
     }
-    LaunchedEffect(mapLibreMap, currentStyle, uiState.userLocation, userBearing) {
-        val map = mapLibreMap
-        val style = currentStyle
-        val userLoc = uiState.userLocation
-        if(map != null && style != null && userLoc != null) {
-            mapsManager.updateLocationPuck(map, style, userLoc, context, userBearing)
-        }
-        if (map != null && style != null && routePoints.isEmpty() && !hasCenteredOnce) {
-            mapsManager.enableLocationComponent(map, style, context)
-            if (userLoc != null) {
-                map.animateCamera(
-                    CameraUpdateFactory.newLatLngZoom(
-                        LatLng(userLoc.latitude, userLoc.longitude),
-                        15.0
-                    )
-                )
-                hasCenteredOnce = true
-            }
-        }
-    }
     LaunchedEffect(viewModel) {
         viewModel.arrivalEvent.collect { event ->
             onArrived(event.startPlace, event.destinationPlace)
-        }
-    }
-    LaunchedEffect(viewModel) {
-        viewModel.centerOnLocationEvent.collect { event ->
-            val map = mapLibreMap
-            val style = currentStyle
-            if (map != null && style != null){
-                if (event.navigationMode) {
-                    mapsManager.enterNavigationCamera(map, style, event.point, event.bearing, context)
-                } else {
-                    mapsManager.centerOnFreshLocation(map, style, event.point, context,
-                        event.enableTracking)
-                }
-                hasCenteredOnce = true
-            }
-        }
-    }
-    LaunchedEffect(uiState.selectedPoint, currentStyle) {
-        val style = currentStyle ?: return@LaunchedEffect
-        val point = uiState.selectedPoint
-        if (point != null){
-            MapsManager.showSelectedPin(
-                point = LatLng(point.latitude, point.longitude),
-                style,
-                context
-            )
-        } else {
-            MapsManager.clearSelectedPin(style)
         }
     }
 
@@ -269,83 +152,17 @@ fun MapScreen(
             modifier = Modifier
                 .fillMaxSize()
         ) {
-            // 1. MapLibre Map Embedded via AndroidView
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = {
-                    mapView.apply {
-                        getMapAsync { map ->
-                            map.setStyle("https://tiles.openfreemap.org/styles/liberty") { style ->
-                                mapLibreMap = map
-                                currentStyle = style
-                                val userLoc = uiState.userLocation
-                                // Enable location blue dot and pulse ring
-                                mapsManager.enableLocationComponent(map, style, context)
-                                if (!isNavigationActive) {
-                                    if (userLoc == null){
-                                        map.cameraPosition = CameraPosition.Builder()
-                                            .target(
-                                                LatLng(
-                                                    0.0,
-                                                    0.0
-                                                )
-                                            )
-                                            .build()
-                                    } else {
-                                        map.cameraPosition = CameraPosition.Builder()
-                                            .target(
-                                                LatLng(
-                                                    userLoc.latitude,
-                                                    userLoc.longitude
-                                                )
-                                            )
-                                            .zoom(15.0)
-                                            .build()
-                                        hasCenteredOnce = true
-                                    }
-                                }
-
-                            }
-                        }
-                    }
-                }
-            )
-            // listener for taps on the map
-            DisposableEffect(mapLibreMap) {
-                val map = mapLibreMap ?: return@DisposableEffect onDispose {}
-                val listener = MapLibreMap.OnMapClickListener { latLng ->
+            MapCanvas(
+                navigation = navigation,
+                userLocation = uiState.userLocation,
+                selectedPoint = uiState.selectedPoint,
+                centerOnLocationEvent = viewModel.centerOnLocationEvent,
+                onMapTapped = { point ->
                     focusManager.clearFocus()
-                    viewModel.onMapTapped(Point(latLng.latitude, latLng.longitude))
-                    true
-                }
-                map.addOnMapClickListener(listener)
-                onDispose {
-                    map.removeOnMapClickListener(listener)
-                }
-            }
-            // 2. Lifecycle Management for MapView
-            DisposableEffect(lifecycleOwner, mapView) {
-                val observer = LifecycleEventObserver { _, event ->
-                    when (event) {
-                        Lifecycle.Event.ON_START -> mapView.onStart()
-                        Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                        Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                        Lifecycle.Event.ON_STOP -> mapView.onStop()
-                        else -> {}
-                    }
-                }
-                lifecycleOwner.lifecycle.addObserver(observer)
-                onDispose {
-                    lifecycleOwner.lifecycle.removeObserver(observer)
-                    if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                        mapView.onPause()
-                    }
-                    if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                        mapView.onStop()
-                    }
-                    mapView.onDestroy()
-                }
-            }
+                    viewModel.onMapTapped(point)
+                },
+                modifier = Modifier.fillMaxSize()
+            )
             val view = LocalView.current
             DisposableEffect(view, isNavigationActive) {
                 view.keepScreenOn = isNavigationActive
