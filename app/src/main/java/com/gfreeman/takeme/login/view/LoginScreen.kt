@@ -147,10 +147,6 @@ fun LoginScreen(
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Next
-                    ),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = MaterialTheme.colorScheme.primaryContainer,
-                        unfocusedTextColor = MaterialTheme.colorScheme.primaryContainer
                     )
                 )
 
@@ -190,10 +186,6 @@ fun LoginScreen(
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done
-                    ),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = MaterialTheme.colorScheme.primaryContainer,
-                        unfocusedTextColor = MaterialTheme.colorScheme.primaryContainer
                     )
                 )
 
@@ -304,7 +296,8 @@ fun LoginScreen(
 
                 // Sign Up Footer
                 Row(
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = "Don't have an account?",
@@ -312,10 +305,9 @@ fun LoginScreen(
                         fontWeight = FontWeight.Medium
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    TextButton(onClick = onSignUpClick) {
+                    Button(onClick = onSignUpClick) {
                         Text(
                             text = "Sign Up",
-                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }
