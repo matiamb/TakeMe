@@ -209,24 +209,4 @@ class MapRepositoryImpl @Inject constructor(
                 null
             }
         }
-
-    override suspend fun initFusedLocationProviderClient() {
-        withContext(ioDispatcher){
-            fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-        }
-    }
-
-    override suspend fun startLocationUpdates() {
-        withContext(ioDispatcher){
-            initFusedLocationProviderClient()
-        }
-    }
-
-    override suspend fun stopLocationUpdates() {
-        // Stop location updates
-    }
-
-    override suspend fun stopCheckingDistanceToRoute(context: Context) {
-        // Stop checking distance
-    }
 }

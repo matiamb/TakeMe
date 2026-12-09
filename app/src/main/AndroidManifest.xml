@@ -27,12 +27,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <service
-            android:name=".home.model.map.services.RouteCheckService"
-            android:description="@string/check_route_service_description"
-            android:enabled="true"
-            android:exported="false" />
     </application>
 
 </manifest>

@@ -127,7 +127,7 @@ fun MapScreen(
                 isCenteringLocation = uiState.isCenteringLocation,
                 onCancelRoute = {
                     if (hasRoute) {
-                        viewModel.cancelRoute(context)
+                        viewModel.cancelRoute()
                     } else {
                         viewModel.clearSelectedPoint()
                     }

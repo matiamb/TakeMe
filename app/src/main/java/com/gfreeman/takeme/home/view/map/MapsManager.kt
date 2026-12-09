@@ -10,12 +10,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.toColorInt
 import com.gfreeman.takeme.R
-//import com.google.android.gms.maps.CameraUpdateFactory
-//import com.google.android.gms.maps.GoogleMap
-//import com.google.android.gms.maps.model.CameraPosition
-//import com.google.android.gms.maps.model.LatLng
-//import com.google.android.gms.maps.model.MarkerOptions
-//import com.google.android.gms.maps.model.PolylineOptions
 import com.gfreeman.takeme.home.model.map.Point
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -44,7 +38,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 object MapsManager {
-    private const val DISTANCE_TO_BE_OUT_OF_ROUTE = 100
     private const val SELECTED_PIN_SOURCE_ID = "selected-pin-source"
     private const val SELECTED_PIN_LAYER_ID = "selected-pin-layer"
     private const val DESTINATION_ICON_ID = "destination-icon"
@@ -54,32 +47,9 @@ object MapsManager {
     private const val NAV_CAMERA_TRANSITION_MS = 600L
     private const val NAV_PADDING_TRANSITION_MS = 400L
     private const val NAV_TOP_PADDING_RATIO = 0.40
-//    private fun bearingBetweenLocations(latLng1: LatLng, latLng2: LatLng): Double {
-//        // Convert latitude and longitude to radians
-//        val lat1 = latLng1.latitude * PI / 180.0
-//        val long1 = latLng1.longitude * PI / 180.0
-//        val lat2 = latLng2.latitude * PI / 180.0
-//        val long2 = latLng2.longitude * PI / 180.0
-//
-//        // Calculate difference in longitude
-//        val dLon = (long2 - long1)
-//
-//        // Calculate components of the bearing formula
-//        val y = sin(dLon) * cos(lat2)
-//        val x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
-//
-//        // Calculate bearing using atan2
-//        var brng = atan2(y, x)
-//        brng = Math.toDegrees(brng)
-//
-//        // Ensure bearing is within range 0 to 360 degrees
-//        brng = (brng + 360) % 360
-//
-//        return brng
-//    }
-    fun addRouteToMap(route: List<LatLng>, currentStyle: Style, context: Context){
-        //currentMap.clear()
-        if (route.isEmpty()){
+
+    fun addRouteToMap(route: List<LatLng>, currentStyle: Style, context: Context) {
+        if (route.isEmpty()) {
             return
         }
         val routeFeature = createRouteFeature(
@@ -218,29 +188,7 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
         val distanceInKm = earthRadius * c // Distance in kilometers
         return distanceInKm * 1000
     }
-//    fun isOutsideOfRoute(currentPoint: Point, route: List<Point>): Boolean {
-//        val nearestPoint = if (route.isEmpty()) -1 else findNearestPointIndex(
-//            currentPoint,
-//            route.map { LatLng(it.latitude, it.longitude) })
-//        return nearestPoint >= 0 && calculateDistance(
-//            currentPoint,
-//            route[nearestPoint]
-//        ) > DISTANCE_TO_BE_OUT_OF_ROUTE
-//    }
-//    private fun findNearestPointIndex(userLocation: Point, route: List<LatLng>): Int {
-//        var nearestIndex = -1
-//        var shortestDistance = Double.MAX_VALUE
-//        for (i in route.indices) {
-//            val distance =
-//                calculateDistance(userLocation, Point(route[i].latitude, route[i].longitude))
-//            //Log.i("Mati", "Distance from MapsManager: $distance/m")
-//            if (distance < shortestDistance) {
-//                shortestDistance = distance
-//                nearestIndex = i
-//            }
-//        }
-//        return nearestIndex
-//    }
+
     /**
      * Enables MapLibre GL location puck (blue dot) and pulsing ring.
      */

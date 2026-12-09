@@ -1,6 +1,5 @@
 package com.gfreeman.takeme.home.viewmodel.map
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gfreeman.takeme.home.model.map.MapRepository
@@ -221,18 +220,14 @@ class MapViewModel @Inject constructor(
     /**
      * Cancels active navigation and clears drawn route.
      */
-    fun cancelRoute(context: Context) {
-        viewModelScope.launch {
-            routeJob?.cancel()
-            mapRepository.stopLocationUpdates()
-            mapRepository.stopCheckingDistanceToRoute(context)
-            navigationTracker.clearRoute()
-            _localState.update {
-                it.copy(
-                    selectedPoint = null,
-                    routeLoadingSource = null
-                )
-            }
+    fun cancelRoute() {
+        routeJob?.cancel()
+        navigationTracker.clearRoute()
+        _localState.update {
+            it.copy(
+                selectedPoint = null,
+                routeLoadingSource = null
+            )
         }
     }
 

@@ -1,6 +1,5 @@
 package com.gfreeman.takeme.home.model.map
 
-import android.content.Context
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -14,10 +13,6 @@ interface MapRepository {
     suspend fun getPlacesFromSearch(placeToSearch: String, nearLocation: Point? = null): PlaceSearchOutcome
     suspend fun getRoute(startPlace: Place, destination: Place): RouteOutcome
     suspend fun getCurrentPosition(forceFresh: Boolean = false): Point?
-    suspend fun initFusedLocationProviderClient()
-    suspend fun startLocationUpdates()
-    suspend fun stopLocationUpdates()
-    suspend fun stopCheckingDistanceToRoute(context: Context)
 }
 
 enum class MapRequestError {
