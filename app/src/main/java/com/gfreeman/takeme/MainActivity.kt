@@ -23,6 +23,8 @@ import com.gfreeman.takeme.login.view.LoginScreen
 import com.gfreeman.takeme.login.view.SignupScreen
 import com.gfreeman.takeme.login.viewmodel.LoginViewModel
 import com.gfreeman.takeme.login.viewmodel.SignupViewModel
+import com.gfreeman.takeme.ui.navigation.horizontalSlideFadeIn
+import com.gfreeman.takeme.ui.navigation.horizontalSlideFadeOut
 import com.gfreeman.takeme.ui.theme.TakeMeTheme
 import com.gfreeman.takeme.weather_forecast.view.WeatherReportScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -63,7 +65,25 @@ fun TakeMeNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = startDestination
+        startDestination = startDestination,
+        enterTransition = {
+            horizontalSlideFadeIn(
+                forward = !isBackwardRouteTransition(
+                    fromRoute = initialState.destination.route,
+                    toRoute = targetState.destination.route
+                )
+            )
+        },
+        exitTransition = {
+            horizontalSlideFadeOut(
+                forward = !isBackwardRouteTransition(
+                    fromRoute = initialState.destination.route,
+                    toRoute = targetState.destination.route
+                )
+            )
+        },
+        popEnterTransition = { horizontalSlideFadeIn(forward = false) },
+        popExitTransition = { horizontalSlideFadeOut(forward = false) }
     ) {
         // 1. Login Screen Route
         composable("login") {
@@ -164,3 +184,8 @@ fun TakeMeNavHost(
         }
     }
 }
+
+private fun isBackwardRouteTransition(
+    fromRoute: String?,
+    toRoute: String?
+): Boolean = fromRoute == "home" && toRoute == "login"

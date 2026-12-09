@@ -4,11 +4,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +42,8 @@ import com.gfreeman.takeme.home.view.profile.ProfileScreen
 import com.gfreeman.takeme.home.viewmodel.favs.FavoritesViewModel
 import com.gfreeman.takeme.home.viewmodel.map.MapViewModel
 import com.gfreeman.takeme.home.viewmodel.profile.ProfileViewModel
+import com.gfreeman.takeme.ui.navigation.horizontalSlideFadeIn
+import com.gfreeman.takeme.ui.navigation.horizontalSlideFadeOut
 import com.gfreeman.takeme.ui.theme.TakeMeTheme
 
 /**
@@ -185,15 +182,8 @@ fun HomeScreen(
                     targetState = selectedTab,
                     transitionSpec = {
                         val forward = targetState.ordinal > initialState.ordinal
-                        val slideIn = slideInHorizontally(animationSpec = tween(300))
-                        {
-                                width -> if (forward) width else -width
-                        } + fadeIn(animationSpec = tween(300))
-                        val slideOut = slideOutHorizontally(animationSpec = tween(300))
-                        {
-                                width -> if (forward) -width else width
-                        } + fadeOut(animationSpec = tween(300))
-                        slideIn togetherWith slideOut
+                        horizontalSlideFadeIn(forward = forward) togetherWith
+                            horizontalSlideFadeOut(forward = forward)
                     },
                     label = "TabScreenTransition"
                 ) { tab ->
