@@ -71,7 +71,7 @@ fun HomeScreen(
     onLogoutClick: () -> Unit,
     onArrived: (Place?, Place) -> Unit
 ) {
-    var selectedTab by remember { mutableStateOf(HomeTab.MAP) }
+    var selectedTab by rememberSaveable { mutableStateOf(HomeTab.MAP) }
     val context = LocalContext.current
 
     var showRationaleDialog by remember { mutableStateOf(false) }
@@ -96,13 +96,10 @@ fun HomeScreen(
         }
     }
 
-    fun checkAndRequestPermissions(){
+    fun checkAndRequestPermissions() {
         when {
-            PermissionUtils.hasLocationPermission(context) ->{
+            PermissionUtils.hasLocationPermission(context) -> {
                 mapViewModel.getCurrentPosition()
-                if (!PermissionUtils.hasNotificationPermission(context)) {
-                    permissionLauncher.launch(PermissionUtils.getPermissionsToRequest(context))
-                }
             }
             PermissionUtils.shouldShowLocationRationale(context) -> {
                 isDeniedPermanently = false
@@ -112,7 +109,7 @@ fun HomeScreen(
                 showRationaleDialog = true
             }
             else -> {
-                permissionLauncher.launch(PermissionUtils.getPermissionsToRequest(context))
+                permissionLauncher.launch(PermissionUtils.LOCATION_PERMISSIONS)
             }
         }
     }
@@ -146,7 +143,7 @@ fun HomeScreen(
                 },
                 onConfirmButton = {
                     showRationaleDialog = false
-                    permissionLauncher.launch(PermissionUtils.getPermissionsToRequest(context))
+                    permissionLauncher.launch(PermissionUtils.LOCATION_PERMISSIONS)
                 },
             )
         }
