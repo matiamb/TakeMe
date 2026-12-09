@@ -25,6 +25,7 @@ data class ArrivedToDestinationUiState(
     val startPlace: Place? = null,
     val finishPlace: Place? = null,
     val isFavorite: Boolean = false,
+    val isSavingFavorite: Boolean = false,
     val showNameDialog: Boolean = false,
     val startPointNameInput: String = "",
     val destinationNameInput: String = "",
@@ -50,6 +51,8 @@ class ArrivedToDestinationViewModel @Inject constructor(
             it.copy(
                 startPlace = start,
                 finishPlace = finish,
+                isFavorite = false,
+                isSavingFavorite = false,
                 startPointNameInput = "",
                 destinationNameInput = ""
             )
@@ -61,6 +64,7 @@ class ArrivedToDestinationViewModel @Inject constructor(
     }
 
     fun toggleFavoriteClick() {
+        if (_uiState.value.isSavingFavorite) return
         val currentStart = _uiState.value.startPlace
         val currentFinish = _uiState.value.finishPlace
         val newFavState = !_uiState.value.isFavorite
@@ -81,11 +85,11 @@ class ArrivedToDestinationViewModel @Inject constructor(
             return
         }
 
-        _uiState.update { it.copy(isFavorite = newFavState) }
         saveOrDeleteFavorite(currentStart, currentFinish, newFavState)
     }
 
     fun saveFavoriteWithCustomName() {
+        if (_uiState.value.isSavingFavorite) return
         val customStartName = _uiState.value.startPointNameInput.trim()
         val customFinishName = _uiState.value.destinationNameInput.trim()
         val currentStart = _uiState.value.startPlace
@@ -104,8 +108,7 @@ class ArrivedToDestinationViewModel @Inject constructor(
             it.copy(
                 startPlace = updatedStart,
                 finishPlace = updatedFinish,
-                showNameDialog = false,
-                isFavorite = true
+                showNameDialog = false
             )
         }
         saveOrDeleteFavorite(updatedStart, updatedFinish, true)
@@ -117,38 +120,56 @@ class ArrivedToDestinationViewModel @Inject constructor(
 
     private fun saveOrDeleteFavorite(start: Place, finish: Place, isFav: Boolean) {
         viewModelScope.launch {
-            if (isFav) {
-                val dateFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
-                val currentDate = dateFormat.format(Date())
-                val resultId = favoriteRepository.saveFavoriteRoute(
-                    FavoriteRoute(
-                        startPlace = start,
-                        destinationPlace = finish,
-                        date = currentDate
+            _uiState.update { it.copy(isSavingFavorite = true) }
+            try {
+                if (isFav) {
+                    val dateFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
+                    val currentDate = dateFormat.format(Date())
+                    val resultId = favoriteRepository.saveFavoriteRoute(
+                        FavoriteRoute(
+                            startPlace = start,
+                            destinationPlace = finish,
+                            date = currentDate
+                        )
                     )
-                )
-                if (resultId != null){
-                    savedFavoriteId = resultId
-                    // Save route to DB
-                    _uiState.update { it.copy(userMessage = "Route saved to favorites!") }
+                    if (resultId != null) {
+                        savedFavoriteId = resultId
+                        _uiState.update {
+                            it.copy(
+                                isFavorite = true,
+                                userMessage = "Route saved to favorites!"
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isFavorite = false,
+                                errorMessage = "Could not save favorite route."
+                            )
+                        }
+                    }
                 } else {
-                    _uiState.update { it.copy(
-                        isFavorite = false,
-                        errorMessage = "Could not save favorite route."
-                    ) }
+                    val idToDelete = savedFavoriteId ?: return@launch
+                    val result = favoriteRepository.deleteFavoriteRoute(idToDelete)
+                    if (result == ResultOk) {
+                        savedFavoriteId = null
+                        _uiState.update {
+                            it.copy(
+                                isFavorite = false,
+                                userMessage = "Route removed from favorites!"
+                            )
+                        }
+                    } else if (result == ResultError) {
+                        _uiState.update {
+                            it.copy(
+                                isFavorite = true,
+                                errorMessage = "Could not remove favorite route."
+                            )
+                        }
+                    }
                 }
-            } else {
-                val idToDelete = savedFavoriteId ?: return@launch
-                val result = favoriteRepository.deleteFavoriteRoute(idToDelete)
-                if (result == ResultOk){
-                    savedFavoriteId = null
-                    _uiState.update { it.copy(userMessage = "Route removed from favorites!") }
-                } else if (result == ResultError){
-                    _uiState.update { it.copy(
-                        isFavorite = true,
-                        errorMessage = "Could not remove favorite route."
-                    ) }
-                }
+            } finally {
+                _uiState.update { it.copy(isSavingFavorite = false) }
             }
         }
     }

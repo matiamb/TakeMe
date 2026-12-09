@@ -101,6 +101,7 @@ class MapViewModel @Inject constructor(
     private val _centerOnLocationEvent = MutableSharedFlow<CenterLocationEvent>()
     val centerOnLocationEvent = _centerOnLocationEvent.asSharedFlow()
 
+    private var searchJob: Job? = null
     private var routeJob: Job? = null
     private var centerLocationJob: Job? = null
 
@@ -115,7 +116,8 @@ class MapViewModel @Inject constructor(
         val query = _localState.value.search.query.trim()
         if (query.isEmpty()) return
 
-        viewModelScope.launch {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             _localState.update {
                 it.copy(
                     search = it.search.copy(isSearching = true),
@@ -153,7 +155,9 @@ class MapViewModel @Inject constructor(
                     }
                 }
             } finally {
-                _localState.update { it.copy(search = it.search.copy(isSearching = false)) }
+                if (searchJob == coroutineContext[Job]) {
+                    _localState.update { it.copy(search = it.search.copy(isSearching = false)) }
+                }
             }
         }
     }

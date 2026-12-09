@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -128,6 +130,7 @@ fun ArrivedToDestinationScreen(
                 startPlace = uiState.startPlace,
                 finishPlace = uiState.finishPlace,
                 isFavorite = uiState.isFavorite,
+                isSavingFavorite = uiState.isSavingFavorite,
                 onFavoriteToggle = { viewModel.toggleFavoriteClick() }
             )
         }
@@ -142,6 +145,7 @@ fun ArrivedRouteCard(
     startPlace: Place?,
     finishPlace: Place?,
     isFavorite: Boolean,
+    isSavingFavorite: Boolean,
     onFavoriteToggle: () -> Unit
 ) {
     Card(
@@ -195,12 +199,22 @@ fun ArrivedRouteCard(
             }
 
             // Favorite Toggle Button
-            IconButton(onClick = onFavoriteToggle) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = "Save Favorite Route",
-                    tint = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
-                )
+            IconButton(
+                onClick = onFavoriteToggle,
+                enabled = !isSavingFavorite
+            ) {
+                if (isSavingFavorite) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = "Save Favorite Route",
+                        tint = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+                    )
+                }
             }
         }
     }

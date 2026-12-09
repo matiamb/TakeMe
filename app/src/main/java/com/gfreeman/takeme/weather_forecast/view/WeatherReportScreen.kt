@@ -82,6 +82,11 @@ fun WeatherReportScreen(
                         }
                         loadUrl(weatherUrl)
                     }
+                },
+                onRelease = { webView ->
+                    webView.stopLoading()
+                    webView.webViewClient = WebViewClient()
+                    webView.destroy()
                 }
             )
 

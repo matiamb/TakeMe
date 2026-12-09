@@ -29,6 +29,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 
@@ -53,6 +54,7 @@ fun MapCanvas(
 
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
     var currentStyle by remember { mutableStateOf<Style?>(null) }
+    val isMapDisposed = remember { AtomicBoolean(false) }
     val mapView = remember {
         MapLibre.getInstance(context)
         MapView(context).apply {
@@ -79,7 +81,9 @@ fun MapCanvas(
         factory = {
             mapView.apply {
                 getMapAsync { map ->
+                    if (isMapDisposed.get()) return@getMapAsync
                     map.setStyle(MAP_STYLE_URL) { style ->
+                        if (isMapDisposed.get()) return@setStyle
                         mapLibreMap = map
                         currentStyle = style
                         val userLoc = latestUserLocation
@@ -130,6 +134,7 @@ fun MapCanvas(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            isMapDisposed.set(true)
             lifecycleOwner.lifecycle.removeObserver(observer)
             if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                 mapView.onPause()
