@@ -42,8 +42,8 @@ import com.gfreeman.takeme.home.view.profile.ProfileScreen
 import com.gfreeman.takeme.home.viewmodel.favs.FavoritesViewModel
 import com.gfreeman.takeme.home.viewmodel.map.MapViewModel
 import com.gfreeman.takeme.home.viewmodel.profile.ProfileViewModel
-import com.gfreeman.takeme.ui.navigation.horizontalSlideFadeIn
-import com.gfreeman.takeme.ui.navigation.horizontalSlideFadeOut
+import com.gfreeman.takeme.ui.navigation.horizontalSlideIn
+import com.gfreeman.takeme.ui.navigation.horizontalSlideOut
 import com.gfreeman.takeme.ui.theme.TakeMeTheme
 
 /**
@@ -177,13 +177,13 @@ fun HomeScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                // AnimatedContent provides smooth direction-aware slide & fade transitions between tabs
+                // AnimatedContent provides smooth direction-aware slide
                 AnimatedContent(
                     targetState = selectedTab,
                     transitionSpec = {
                         val forward = targetState.ordinal > initialState.ordinal
-                        horizontalSlideFadeIn(forward = forward) togetherWith
-                            horizontalSlideFadeOut(forward = forward)
+                        horizontalSlideIn(forward = forward) togetherWith
+                            horizontalSlideOut(forward = forward)
                     },
                     label = "TabScreenTransition"
                 ) { tab ->
