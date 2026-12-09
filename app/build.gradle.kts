@@ -1,14 +1,10 @@
-import com.android.build.api.dsl.ViewBinding
-
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.jetbrainsKotlinAndroid)
     alias(libs.plugins.kotlinCompose)
-    //id("com.google.android.libraries.mapsplatform.secrets-gradle-plugin")
     alias(libs.plugins.googleServices)
     id("com.google.devtools.ksp")
     alias(libs.plugins.hilt)
-    //kotlin("kapt")
 }
 
 android {
@@ -19,8 +15,8 @@ android {
         applicationId = "com.gfreeman.takeme"
         minSdk = 28
         targetSdk = 37
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 70
+        versionName = "0.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -30,11 +26,9 @@ android {
     }
 
     buildTypes {
-        debug{
+        debug {
             isDebuggable = true
             isMinifyEnabled = false
-            android.buildFeatures.buildConfig = true
-            buildConfigField("Boolean", "IS_DEBUGGABLE", "true")
         }
         release {
             isMinifyEnabled = false
@@ -46,9 +40,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-//    kotlinOptions {
-//        jvmTarget = "1.8"
-//    }
 
 }
 
