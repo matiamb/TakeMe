@@ -220,6 +220,11 @@ class NavigationTracker @Inject constructor(
         _state.value = NavigationUiState.Idle
     }
 
+    /**
+     * Processes a single live GPS fix: checks arrival, trims the remaining route, resolves
+     * camera bearing, evaluates off-route deviation, notifies [onLocationUpdated], and either
+     * completes navigation on arrival or publishes the updated [NavigationUiState.Active].
+     */
     private suspend fun handleLocationUpdate(
         update: LocationUpdate,
         previousPoint: Point?,
@@ -248,6 +253,7 @@ class NavigationTracker @Inject constructor(
 
         if (arrivalCheck.arrivalEvent != null) {
             _state.value = NavigationUiState.Idle
+            // Emit before stopTracking() because stopTracking() cancels this collector coroutine.
             _arrivalEvent.emit(arrivalCheck.arrivalEvent)
             stopTracking()
         } else {
@@ -265,6 +271,10 @@ class NavigationTracker @Inject constructor(
         }
     }
 
+    /**
+     * Checks whether [currentPoint] is within [ARRIVAL_RADIUS_METERS] of the active destination
+     * and produces an [ArrivalEvent] once [REQUIRED_ARRIVAL_READINGS] consecutive fixes match.
+     */
     private fun checkArrival(
         currentPoint: Point,
         active: NavigationUiState.Active
@@ -289,6 +299,11 @@ class NavigationTracker @Inject constructor(
         )
     }
 
+    /**
+     * Computes the next [RouteDeviationState] for a GPS update using [OffRouteDetector].
+     * Arrival near the destination always takes priority, and an active [rerouteJob] keeps
+     * [RouteDeviationState.RECALCULATING] visible until the request finishes.
+     */
     private fun resolveDeviationState(
         userLocation: Point,
         updatedRemainingRoute: List<LatLng>,
@@ -324,6 +339,11 @@ class NavigationTracker @Inject constructor(
         }
     }
 
+    /**
+     * Validates a recalculated route response (requiring at least 2 points), trims it against
+     * the latest tracked GPS position in case the user moved during the request, and swaps it
+     * into [NavigationUiState.Active] while preserving the original start place.
+     */
     private fun applyRecalculatedRoute(
         points: List<Point>,
         fallbackOrigin: Point,
@@ -366,12 +386,21 @@ class NavigationTracker @Inject constructor(
         }
     }
 
+    /**
+     * Cancels any running recalculation job and resets the consecutive off-route counter.
+     * Called whenever tracking starts, stops, cancels, or loads a brand-new preview route.
+     */
     private fun resetOffRouteTracking() {
         rerouteJob?.cancel()
         rerouteJob = null
         consecutiveOffRouteReadings = 0
     }
 
+    /**
+     * Determines which non-loading deviation state should be restored after a recalculation
+     * fails or is cancelled: stays [RouteDeviationState.OFF_ROUTE] if the user is still
+     * confirmed off-route, otherwise returns [RouteDeviationState.ON_ROUTE].
+     */
     private fun fallbackDeviationState(): RouteDeviationState =
         if (consecutiveOffRouteReadings >= OffRouteDetector.REQUIRED_OFF_ROUTE_READINGS) {
             RouteDeviationState.OFF_ROUTE
@@ -379,6 +408,10 @@ class NavigationTracker @Inject constructor(
             RouteDeviationState.ON_ROUTE
         }
 
+    /**
+     * Keeps active navigation running with the existing route when recalculation fails,
+     * restoring the banner state via [fallbackDeviationState] and surfacing [message] via [onError].
+     */
     private fun handleRerouteFailure(message: String, onError: (String) -> Unit) {
         _state.update { current ->
             if (current is NavigationUiState.Active) {
