@@ -190,7 +190,7 @@ fun fitCameraToRoute(map: MapLibreMap, route: List<LatLng>, context: Context) {
 
     val density = context.resources.displayMetrics.density
     val sidePadding = (64 * density).toInt()
-    val topPadding = (110 * density).toInt() // Extra space so SearchBar doesn't cover the route
+    val topPadding = (110 * density).toInt() // Extra space so MapSearchBar doesn't cover the route
     val bottomPadding = (64 * density).toInt()
 
     map.animateCamera(
