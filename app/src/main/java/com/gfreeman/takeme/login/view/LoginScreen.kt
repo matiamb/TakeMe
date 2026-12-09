@@ -6,33 +6,16 @@ import android.content.ContextWrapper
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,14 +26,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gfreeman.takeme.R
@@ -58,7 +36,6 @@ import com.gfreeman.takeme.login.model.GoogleLoginProvider
 import com.gfreeman.takeme.login.model.GoogleSignInError
 import com.gfreeman.takeme.login.model.GoogleSignInResult
 import com.gfreeman.takeme.login.viewmodel.LoginViewModel
-import com.gfreeman.takeme.ui.theme.TakeMeTheme
 import kotlinx.coroutines.launch
 
 /**
@@ -93,237 +70,134 @@ fun LoginScreen(
             onLoginSuccess()
         }
     }
-    TakeMeTheme(darkTheme = false) {
-        Box(
-            modifier = Modifier.fillMaxSize()
+
+    AuthScreenContainer {
+        AuthHeader(title = "TakeMe")
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        AuthEmailField(
+            email = uiState.email,
+            onEmailChange = { viewModel.onEmailChanged(it) }
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        AuthPasswordField(
+            password = uiState.password,
+            isPasswordVisible = uiState.isPasswordVisible,
+            onPasswordChange = { viewModel.onPasswordChanged(it) },
+            onTogglePasswordVisibility = { viewModel.onTogglePasswordVisibility() }
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Forgot Password
+        TextButton(
+            onClick = { viewModel.sendPasswordResetEmail() },
+            enabled = !uiState.isLoading,
+            modifier = Modifier.align(Alignment.End)
         ) {
-            // Clean background image with no opacity/scrim overlay
-            Image(
-                painter = painterResource(R.drawable.login_background),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+            Text(
+                text = "Forgot password?",
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold
             )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                // App Logo & Title
-                Image(
-                    painter = painterResource(id = R.drawable.app_logo),
-                    contentDescription = "App Icon",
-                    modifier = Modifier.size(80.dp)
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = "TakeMe",
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                // Email Input with solid surface background and crisp text colors
-                OutlinedTextField(
-                    value = uiState.email,
-                    onValueChange = { viewModel.onEmailChanged(it) },
-                    label = { Text("Email") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Email,
-                            contentDescription = "Email Icon",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Email,
-                        imeAction = ImeAction.Next
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Password Input
-                OutlinedTextField(
-                    value = uiState.password,
-                    onValueChange = { viewModel.onPasswordChanged(it) },
-                    label = { Text("Password") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = "Lock Icon",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    trailingIcon = {
-                        IconButton(
-                            onClick = { viewModel.onTogglePasswordVisibility() }
-                        ) {
-                            val iconRes = if (uiState.isPasswordVisible) {
-                                R.drawable.ic_visibility_off
-                            } else {
-                                R.drawable.ic_visibility_on
-                            }
-                            Icon(
-                                painter = painterResource(id = iconRes),
-                                contentDescription = "Toggle Password Visibility",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    },
-                    visualTransformation = if (uiState.isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Forgot Password
-                TextButton(
-                    onClick = { viewModel.sendPasswordResetEmail() },
-                    enabled = !uiState.isLoading,
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text(
-                        text = "Forgot password?",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Login Button
-                Button(
-                    onClick = { viewModel.login() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    enabled = !uiState.isLoading
-                ) {
-                    if (uiState.isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    } else {
-                        Text("Log In")
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Skip Button
-                OutlinedButton(
-                    onClick = onSkipClick,
-                    enabled = !uiState.isLoading,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                ) {
-                    Text(
-                        text = "Skip and Continue as Guest",
-                        color = Color.Black
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Divider
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "  or  ",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                SocialButtons(
-                    onGoogleClicked = {
-                        val activity = context.findActivity()
-                        if (activity == null) {
-                            viewModel.onGoogleSignInError(GoogleSignInError.FAILED)
-                            return@SocialButtons
-                        }
-
-                        viewModel.onGoogleSignInStarted()
-                        coroutineScope.launch {
-                            when (val result = googleLoginProvider.getGoogleIdToken(activity)) {
-                                is GoogleSignInResult.Success -> {
-                                    viewModel.loginWithGoogle(result.idToken)
-                                }
-                                GoogleSignInResult.Cancelled -> {
-                                    viewModel.onGoogleSignInCancelled()
-                                }
-                                is GoogleSignInResult.Error -> {
-                                    viewModel.onGoogleSignInError(result.reason)
-                                }
-                            }
-                        }
-                    },
-                    onFacebookClicked = {},
-                    enabled = !uiState.isLoading
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Sign Up Footer
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Don't have an account?",
-                        color = Color.Black,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Button(
-                        onClick = onSignUpClick,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer
-                        )
-                    ) {
-                        Text(
-                            text = "Sign Up",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                }
-            }
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        AuthPrimaryButton(
+            text = "Log In",
+            isLoading = uiState.isLoading,
+            onClick = { viewModel.login() }
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Skip Button
+        OutlinedButton(
+            onClick = onSkipClick,
+            enabled = !uiState.isLoading,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+        ) {
+            Text(
+                text = "Skip and Continue as Guest",
+                color = Color.Black
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        LoginOrDivider()
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        SocialButtons(
+            onGoogleClicked = {
+                val activity = context.findActivity()
+                if (activity == null) {
+                    viewModel.onGoogleSignInError(GoogleSignInError.FAILED)
+                    return@SocialButtons
+                }
+
+                viewModel.onGoogleSignInStarted()
+                coroutineScope.launch {
+                    when (val result = googleLoginProvider.getGoogleIdToken(activity)) {
+                        is GoogleSignInResult.Success -> {
+                            viewModel.loginWithGoogle(result.idToken)
+                        }
+                        GoogleSignInResult.Cancelled -> {
+                            viewModel.onGoogleSignInCancelled()
+                        }
+                        is GoogleSignInResult.Error -> {
+                            viewModel.onGoogleSignInError(result.reason)
+                        }
+                    }
+                }
+            },
+            onFacebookClicked = {},
+            enabled = !uiState.isLoading
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        AuthFooter(
+            promptText = "Don't have an account?",
+            actionText = "Sign Up",
+            onActionClick = onSignUpClick
+        )
+    }
+}
+
+@Composable
+private fun LoginOrDivider(
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        HorizontalDivider(
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = "  or  ",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold
+        )
+        HorizontalDivider(
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.primary
+        )
     }
 }
 @Composable
-fun SocialButtons(
+private fun SocialButtons(
     onGoogleClicked: () -> Unit,
     onFacebookClicked: () -> Unit,
     enabled: Boolean,
