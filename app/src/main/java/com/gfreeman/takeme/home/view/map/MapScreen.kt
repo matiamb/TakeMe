@@ -189,7 +189,9 @@ fun MapScreen(
                         }
                     }
                 },
-                onStartNavigationClick = { viewModel.startTrackingLocation() },
+                onStartNavigationClick = {
+                    withLocationPermission { viewModel.startTrackingLocation() }
+                },
                 onRecalculateClick = { viewModel.recalculateRoute() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

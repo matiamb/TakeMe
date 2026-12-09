@@ -1,11 +1,9 @@
 package com.gfreeman.takeme
 
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -38,7 +36,6 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var authRepository: AuthRepository
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -56,7 +53,6 @@ class MainActivity : ComponentActivity() {
 /**
  * Top-level Compose NavHost routing all application screens.
  */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 fun TakeMeNavHost(
     startDestination: String
@@ -174,10 +170,10 @@ fun TakeMeNavHost(
             LaunchedEffect(backStackEntry) {
                 if (destination != null) {
                     arrivedViewModel.setPlaces(start, destination)
+                    homeState?.remove<Place>("arrival_start")
+                    homeState?.remove<Place>("arrival_destination")
                 }
             }
-            homeState?.remove<Place>("arrival_start")
-            homeState?.remove<Place>("arrival_destination")
             ArrivedToDestinationScreen(
                 viewModel = arrivedViewModel
             )

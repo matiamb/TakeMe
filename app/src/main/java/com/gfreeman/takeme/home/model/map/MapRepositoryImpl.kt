@@ -2,7 +2,6 @@ package com.gfreeman.takeme.home.model.map
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.location.Location
 import android.os.Looper
 import android.util.Log
 import com.google.android.gms.location.FusedLocationProviderClient
@@ -64,11 +63,20 @@ class MapRepositoryImpl @Inject constructor(
                 }
             }
         }
-        fusedLocationClient?.requestLocationUpdates(
-            request,
-            callback,
-            Looper.getMainLooper()
-        )
+        try {
+            fusedLocationClient?.requestLocationUpdates(
+                request,
+                callback,
+                Looper.getMainLooper()
+            )?.addOnFailureListener { e ->
+                Log.w("MapRepositoryImpl", "Failed to start location updates", e)
+                close()
+            }
+        } catch (e: SecurityException) {
+            Log.w("MapRepositoryImpl", "Location permission missing while starting updates", e)
+            close()
+            return@callbackFlow
+        }
         awaitClose {
             fusedLocationClient?.removeLocationUpdates(callback)
         }
