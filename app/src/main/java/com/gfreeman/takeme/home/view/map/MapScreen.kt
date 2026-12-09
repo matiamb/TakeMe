@@ -53,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,12 +72,15 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.Point
+import com.gfreeman.takeme.home.viewmodel.map.ArrivalEvent
 import com.gfreeman.takeme.home.viewmodel.map.MapViewModel
 import com.gfreeman.takeme.home.viewmodel.map.NavigationUiState
 import com.gfreeman.takeme.home.viewmodel.map.RouteDeviationState
 import com.gfreeman.takeme.home.viewmodel.map.RouteLoadingSource
 import com.gfreeman.takeme.home.viewmodel.map.SearchUiState
 import com.gfreeman.takeme.home.viewmodel.map.hasRoute
+import com.gfreeman.takeme.home.viewmodel.map.isActive
+import kotlinx.coroutines.flow.Flow
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -92,31 +96,28 @@ fun MapScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navigation = uiState.navigation
-    val activeNavigation = navigation as? NavigationUiState.Active
-    val isNavigationActive = activeNavigation != null
     val hasRoute = navigation.hasRoute
-    val deviationState = activeNavigation?.deviationState ?: RouteDeviationState.ON_ROUTE
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
 
-    // Toast error observer
-    LaunchedEffect(uiState.errorMessage) {
-        uiState.errorMessage?.let { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-            viewModel.clearMessages()
+    fun withLocationPermission(action: () -> Unit) {
+        if (PermissionUtils.hasLocationPermission(context)) {
+            action()
+        } else {
+            onRequestPermission()
         }
     }
-    LaunchedEffect(uiState.navigateToWeather) {
-        uiState.navigateToWeather?.let { pos ->
-            onNavigateToWeather(pos)
-            viewModel.onWeatherNavigationHandled()
-        }
-    }
-    LaunchedEffect(viewModel) {
-        viewModel.arrivalEvent.collect { event ->
-            onArrived(event.startPlace, event.destinationPlace)
-        }
-    }
+
+    MapScreenEffects(
+        errorMessage = uiState.errorMessage,
+        navigateToWeather = uiState.navigateToWeather,
+        isNavigationActive = navigation.isActive,
+        arrivalEvent = viewModel.arrivalEvent,
+        onClearMessages = { viewModel.clearMessages() },
+        onNavigateToWeather = onNavigateToWeather,
+        onWeatherNavigationHandled = { viewModel.onWeatherNavigationHandled() },
+        onArrived = onArrived
+    )
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -125,25 +126,17 @@ fun MapScreen(
                 showCancelButton = hasRoute || uiState.selectedPoint != null,
                 isCenteringLocation = uiState.isCenteringLocation,
                 onCancelRoute = {
-                    if (hasRoute){
+                    if (hasRoute) {
                         viewModel.cancelRoute(context)
                     } else {
                         viewModel.clearSelectedPoint()
                     }
                 },
                 onWeatherFabClicked = {
-                    if (PermissionUtils.hasLocationPermission(context)){
-                        viewModel.onWeatherFabClicked()
-                    } else {
-                        onRequestPermission()
-                    }
+                    withLocationPermission { viewModel.onWeatherFabClicked() }
                 },
                 onMyLocationClicked = {
-                    if (PermissionUtils.hasLocationPermission(context)){
-                        viewModel.onCenterLocationClicked()
-                    } else {
-                        onRequestPermission()
-                    }
+                    withLocationPermission { viewModel.onCenterLocationClicked() }
                 }
             )
         }
@@ -163,15 +156,8 @@ fun MapScreen(
                 },
                 modifier = Modifier.fillMaxSize()
             )
-            val view = LocalView.current
-            DisposableEffect(view, isNavigationActive) {
-                view.keepScreenOn = isNavigationActive
-                onDispose {
-                    view.keepScreenOn = false
-                }
-            }
 
-            // 3. Floating Search Overlay
+            // Floating Search Overlay
             SearchBar(
                 searchState = uiState.search,
                 isLoadingSearchRoute = uiState.routeLoadingSource == RouteLoadingSource.SEARCH,
@@ -184,75 +170,131 @@ fun MapScreen(
                     viewModel.clearSearchResults()
                 },
                 onDestinationSelected = { place ->
-                    if (PermissionUtils.hasLocationPermission(context)){
-                        viewModel.selectDestination(place)
-                    } else {
-                        onRequestPermission()
-                    }
+                    withLocationPermission { viewModel.selectDestination(place) }
                 },
                 onSearchDestination = {
                     viewModel.performSearchPlaces()
                 },
                 modifier = Modifier.padding(paddingValues)
             )
-            AnimatedVisibility(
-                visible = !hasRoute && uiState.selectedPoint != null,
-                enter = fadeIn() + slideInVertically { it  },
-                exit = fadeOut() + slideOutVertically { it },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp)
-            ){
-                MapActionFab(
-                    text = "Directions",
-                    onClick = {
-                        if (PermissionUtils.hasLocationPermission(context)) {
-                            val point = uiState.selectedPoint
-                            if (point != null){
-                                viewModel.drawRouteToSelectedPoint()
-                            }
-                        } else {
-                            onRequestPermission()
+
+            MapBottomOverlay(
+                navigation = navigation,
+                selectedPoint = uiState.selectedPoint,
+                routeLoadingSource = uiState.routeLoadingSource,
+                onDirectionsClick = {
+                    withLocationPermission {
+                        if (uiState.selectedPoint != null) {
+                            viewModel.drawRouteToSelectedPoint()
                         }
-                    },
-                    isLoading = uiState.routeLoadingSource == RouteLoadingSource.SELECTED_POINT
-                )
-            }
-            AnimatedVisibility(
-                visible = navigation is NavigationUiState.Preview,
-                enter = fadeIn() + slideInVertically { it  },
-                exit = fadeOut() + slideOutVertically { it },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp)
-            ){
-                MapActionFab(
-                    text = "Start",
-                    onClick = {
-                        viewModel.startTrackingLocation()
                     }
-                )
-            }
-            // Keep the last visible deviation state so the banner animates out smoothly when
-            // transitioning back to ON_ROUTE instead of vanishing on the first exit frame.
-            var lastDeviationState by remember { mutableStateOf(RouteDeviationState.OFF_ROUTE) }
-            if (deviationState != RouteDeviationState.ON_ROUTE) {
-                lastDeviationState = deviationState
-            }
-            AnimatedVisibility(
-                visible = isNavigationActive &&
-                    deviationState != RouteDeviationState.ON_ROUTE,
-                enter = fadeIn() + slideInVertically { it },
-                exit = fadeOut() + slideOutVertically { it },
+                },
+                onStartNavigationClick = { viewModel.startTrackingLocation() },
+                onRecalculateClick = { viewModel.recalculateRoute() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 16.dp)
-            ) {
-                OffRouteBanner(
-                    deviationState = lastDeviationState,
-                    onRecalculateClick = { viewModel.recalculateRoute() }
-                )
-            }
+            )
+        }
+    }
+}
+
+@Composable
+private fun MapScreenEffects(
+    errorMessage: String?,
+    navigateToWeather: Point?,
+    isNavigationActive: Boolean,
+    arrivalEvent: Flow<ArrivalEvent>,
+    onClearMessages: () -> Unit,
+    onNavigateToWeather: (Point) -> Unit,
+    onWeatherNavigationHandled: () -> Unit,
+    onArrived: (Place?, Place) -> Unit
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val currentOnArrived by rememberUpdatedState(onArrived)
+
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let { msg ->
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            onClearMessages()
+        }
+    }
+    LaunchedEffect(navigateToWeather) {
+        navigateToWeather?.let { pos ->
+            onNavigateToWeather(pos)
+            onWeatherNavigationHandled()
+        }
+    }
+    LaunchedEffect(arrivalEvent) {
+        arrivalEvent.collect { event ->
+            currentOnArrived(event.startPlace, event.destinationPlace)
+        }
+    }
+    DisposableEffect(view, isNavigationActive) {
+        view.keepScreenOn = isNavigationActive
+        onDispose {
+            view.keepScreenOn = false
+        }
+    }
+}
+
+@Composable
+private fun MapBottomOverlay(
+    navigation: NavigationUiState,
+    selectedPoint: Point?,
+    routeLoadingSource: RouteLoadingSource?,
+    onDirectionsClick: () -> Unit,
+    onStartNavigationClick: () -> Unit,
+    onRecalculateClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val activeNavigation = navigation as? NavigationUiState.Active
+    val isNavigationActive = activeNavigation != null
+    val hasRoute = navigation.hasRoute
+    val deviationState = activeNavigation?.deviationState ?: RouteDeviationState.ON_ROUTE
+
+    // Keep the last visible deviation state so the banner animates out smoothly when
+    // transitioning back to ON_ROUTE instead of vanishing on the first exit frame.
+    var lastDeviationState by remember { mutableStateOf(RouteDeviationState.OFF_ROUTE) }
+    if (deviationState != RouteDeviationState.ON_ROUTE) {
+        lastDeviationState = deviationState
+    }
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        AnimatedVisibility(
+            visible = !hasRoute && selectedPoint != null,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it }
+        ) {
+            MapActionFab(
+                text = "Directions",
+                onClick = onDirectionsClick,
+                isLoading = routeLoadingSource == RouteLoadingSource.SELECTED_POINT
+            )
+        }
+        AnimatedVisibility(
+            visible = navigation is NavigationUiState.Preview,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it }
+        ) {
+            MapActionFab(
+                text = "Start",
+                onClick = onStartNavigationClick
+            )
+        }
+        AnimatedVisibility(
+            visible = isNavigationActive && deviationState != RouteDeviationState.ON_ROUTE,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it }
+        ) {
+            OffRouteBanner(
+                deviationState = lastDeviationState,
+                onRecalculateClick = onRecalculateClick
+            )
         }
     }
 }
