@@ -2,13 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
+        android:name=".TakeMeApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -18,35 +17,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.TakeMe"
         tools:targetApi="31">
-        <activity
-            android:name=".login.view.SignupActivity"
-            android:exported="false" />
-        <activity
-            android:name=".home.view.map.ArrivedToDestinationActivity"
-            android:exported="false" />
-        <activity
-            android:name=".weather_forecast.view.WeatherReportActivity"
-            android:exported="false" />
 
-        <service
-            android:name=".home.model.map.services.RouteCheckService"
-            android:description="@string/check_route_service_description"
-            android:enabled="true"
-            android:exported="false" />
-
-<!--        <meta-data-->
-<!--            android:name="com.google.android.geo.API_KEY"-->
-<!--            android:value="${MAPS_API_KEY}" />-->
-
+        <!-- Single Activity Architecture Entry Point -->
         <activity
-            android:name=".home.view.HomeActivity"
-            android:exported="false" />
-        <activity
-            android:name=".login.view.LoginActivity"
+            android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>

@@ -1,12 +1,10 @@
-import com.android.build.api.dsl.ViewBinding
-
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.jetbrainsKotlinAndroid)
-    //id("com.google.android.libraries.mapsplatform.secrets-gradle-plugin")
-    //id("com.google.gms.google-services")
+    alias(libs.plugins.kotlinCompose)
+    alias(libs.plugins.googleServices)
     id("com.google.devtools.ksp")
-    //kotlin("kapt")
+    alias(libs.plugins.hilt)
 }
 
 android {
@@ -17,18 +15,20 @@ android {
         applicationId = "com.gfreeman.takeme"
         minSdk = 28
         targetSdk = 37
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 70
+        versionName = "0.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildFeatures {
+        compose = true
+    }
+
     buildTypes {
-        debug{
+        debug {
             isDebuggable = true
             isMinifyEnabled = false
-            android.buildFeatures.buildConfig = true
-            buildConfigField("Boolean", "IS_DEBUGGABLE", "true")
         }
         release {
             isMinifyEnabled = false
@@ -40,9 +40,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-//    kotlinOptions {
-//        jvmTarget = "1.8"
-//    }
 
 }
 
@@ -54,22 +51,42 @@ dependencies {
     implementation(libs.material)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.constraintlayout)
-    //implementation(libs.play.services.maps)
     implementation(libs.retrofit)
     implementation(libs.converter.gson.v230)
     implementation(libs.gson)
     implementation(libs.play.services.location)
+    implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.androidx.navigation.fragment.ktx)
     implementation(libs.lottie)
-    //implementation(libs.credentials)
-    //implementation(libs.firebase.auth.ktx)
-    //implementation(libs.googleid)
-    //kapt("androidx.room:room-compiler:2.6.1")
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
     ksp(libs.room.compiler)
+    implementation(libs.hilt.android)
+    implementation(libs.hilt.navigation.compose)
+    ksp(libs.hilt.compiler)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.common)
     implementation("org.maplibre.gl:android-sdk:13.7.1")
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 
+    // Jetpack Compose Dependencies
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.lottie.compose)
+    debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
