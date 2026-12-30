@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.Flow
  * 2. Decoupling: ViewModel depends on an abstraction (interface), not a concrete DB implementation.
  */
 interface FavoriteRepository {
-    fun observeFavorites(): Flow<List<FavoriteRoute>>
-    suspend fun deleteFavoriteRoute(id: String): ResultDBOperation
-    suspend fun findFavById(id: String): FavoriteRoute?
-    suspend fun saveFavoriteRoute(favoriteRoute: FavoriteRoute): String?
+    fun observeFavorites(): Flow<List<FavoriteItem>>
+    suspend fun deleteFavorite(id: String): ResultDBOperation
+    suspend fun findFavoriteById(id: String): FavoriteItem?
+    suspend fun saveFavorite(favorite: FavoriteItem): String?
 }
 
 sealed class ResultDBOperation

@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.gfreeman.takeme.home.model.db.DB_NAME
 import com.gfreeman.takeme.home.model.db.FavoritesDao
 import com.gfreeman.takeme.home.model.db.FavoritesDatabase
+import com.gfreeman.takeme.home.model.db.MIGRATION_1_2
 import com.gfreeman.takeme.home.model.favs.FavoriteRepository
 import com.gfreeman.takeme.home.model.favs.FavoriteRepositoryImpl
 import com.gfreeman.takeme.home.model.favs.remote.FirestoreFavoritesDataSource
@@ -52,7 +53,9 @@ object DatabaseModule {
             context,
             FavoritesDatabase::class.java,
             DB_NAME
-        ).build()
+        )
+            .addMigrations(MIGRATION_1_2)
+            .build()
     }
 
     /**

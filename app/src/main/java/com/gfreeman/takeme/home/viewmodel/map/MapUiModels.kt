@@ -17,6 +17,16 @@ data class SearchUiState(
 )
 
 /**
+ * UI state slice for the Save Favorite Destination dialog on MapScreen.
+ * Non-null only while the dialog is visible so dialog fields cannot exist out of sync.
+ */
+data class SaveDestinationDialogState(
+    val place: Place,
+    val nameInput: String = "",
+    val isSaving: Boolean = false
+)
+
+/**
  * Lifecycle state for route preview and active turn-by-turn navigation.
  *
  * Modeled as a sealed hierarchy so navigation-only fields (such as remaining polyline,
@@ -28,7 +38,8 @@ sealed interface NavigationUiState {
     data class Preview(
         val startPlace: Place,
         val destinationPlace: Place,
-        val routePoints: List<LatLng>
+        val routePoints: List<LatLng>,
+        val isFromFavorites: Boolean = false
     ) : NavigationUiState
 
     data class Active(
