@@ -1,7 +1,9 @@
 package com.gfreeman.takeme.login.viewmodel
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gfreeman.takeme.R
 import com.gfreeman.takeme.login.model.AuthRepository
 import com.gfreeman.takeme.login.model.AuthResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,7 +22,7 @@ data class SignupUiState(
     val password: String = "",
     val isPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
-    val errorMessage: String? = null,
+    @StringRes val errorMessageRes: Int? = null,
     val isSignupSuccess: Boolean = false
 )
 
@@ -52,15 +54,15 @@ class SignupViewModel @Inject constructor(
         val password = _uiState.value.password
 
         if (email.isEmpty() || password.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Email or password cannot be empty") }
+            _uiState.update { it.copy(errorMessageRes = R.string.signup_error_empty_fields) }
             return
         }
         if (password.length < 6){
-            _uiState.update { it.copy(errorMessage = "Password must be at least 6 characters long") }
+            _uiState.update { it.copy(errorMessageRes = R.string.auth_error_weak_password) }
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, errorMessageRes = null) }
             val result = authRepository.signup(email, password)
             when(result){
                 AuthResponse.Success -> {
@@ -75,7 +77,7 @@ class SignupViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = result.reason.toUserMessage()
+                            errorMessageRes = result.reason.toUserMessageRes()
                         )
                     }
                 }
@@ -84,6 +86,6 @@ class SignupViewModel @Inject constructor(
     }
 
     fun clearErrorMessage() {
-        _uiState.update { it.copy(errorMessage = null) }
+        _uiState.update { it.copy(errorMessageRes = null) }
     }
 }

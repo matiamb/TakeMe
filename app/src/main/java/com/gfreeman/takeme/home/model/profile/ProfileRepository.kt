@@ -6,7 +6,8 @@ package com.gfreeman.takeme.home.model.profile
 data class UserProfile(
     val name: String,
     val email: String,
-    val profilePic: String?
+    val profilePic: String?,
+    val isGuest: Boolean
 )
 
 /**

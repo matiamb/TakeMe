@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,13 +56,13 @@ fun LoginScreen(
     val googleLoginProvider = remember { GoogleLoginProvider() }
 
     // Observe error or info messages
-    LaunchedEffect(uiState.errorMessage, uiState.userMessage) {
-        uiState.errorMessage?.let { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    LaunchedEffect(uiState.errorMessageRes, uiState.userMessageRes) {
+        uiState.errorMessageRes?.let { msgRes ->
+            Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show()
             viewModel.clearMessages()
         }
-        uiState.userMessage?.let { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        uiState.userMessageRes?.let { msgRes ->
+            Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show()
             viewModel.clearMessages()
         }
     }
@@ -72,7 +74,7 @@ fun LoginScreen(
     }
 
     AuthScreenContainer {
-        AuthHeader(title = "TakeMe")
+        AuthHeader(title = stringResource(R.string.app_name))
 
         Spacer(modifier = Modifier.height(32.dp))
 
@@ -99,7 +101,7 @@ fun LoginScreen(
             modifier = Modifier.align(Alignment.End)
         ) {
             Text(
-                text = "Forgot password?",
+                text = stringResource(R.string.login_forgot_password),
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold
             )
@@ -108,7 +110,7 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         AuthPrimaryButton(
-            text = "Log In",
+            text = stringResource(R.string.auth_login_action),
             isLoading = uiState.isLoading,
             onClick = { viewModel.login() }
         )
@@ -124,7 +126,7 @@ fun LoginScreen(
                 .height(50.dp)
         ) {
             Text(
-                text = "Skip and Continue as Guest",
+                text = stringResource(R.string.login_skip_guest),
                 color = Color.Black
             )
         }
@@ -165,8 +167,8 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         AuthFooter(
-            promptText = "Don't have an account?",
-            actionText = "Sign Up",
+            promptText = stringResource(R.string.login_no_account_prompt),
+            actionText = stringResource(R.string.auth_signup_action),
             onActionClick = onSignUpClick
         )
     }
@@ -185,10 +187,11 @@ private fun LoginOrDivider(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "  or  ",
+            text = stringResource(R.string.login_or_divider),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 8.dp)
         )
         HorizontalDivider(
             modifier = Modifier.weight(1f),
@@ -214,7 +217,7 @@ private fun SocialButtons(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.icon_google),
-                contentDescription = "Sign in with Google",
+                contentDescription = stringResource(R.string.login_google_cd),
                 modifier = Modifier.size(36.dp)
             )
         }
@@ -225,7 +228,7 @@ private fun SocialButtons(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.icon_facebook),
-                contentDescription = "Sign in with Facebook",
+                contentDescription = stringResource(R.string.login_facebook_cd),
                 modifier = Modifier.size(44.dp)
             )
         }

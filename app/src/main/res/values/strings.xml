@@ -3,4 +3,131 @@
     <string name="nav_home_btn1">Favorites</string>
     <string name="nav_home_btn2">Map</string>
     <string name="nav_home_btn3">Profile</string>
+
+    <!-- Common -->
+    <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_dismiss">Dismiss</string>
+    <string name="common_save">Save</string>
+
+    <!-- Auth -->
+    <string name="auth_email_label">Email</string>
+    <string name="auth_password_label">Password</string>
+    <string name="auth_toggle_password_visibility_cd">Toggle Password Visibility</string>
+    <string name="auth_login_action">Log In</string>
+    <string name="auth_signup_action">Sign Up</string>
+    <string name="auth_error_invalid_credentials">Invalid email or password. Please try again.</string>
+    <string name="auth_error_invalid_email">Please enter a valid email address.</string>
+    <string name="auth_error_email_already_in_use">An account with this email already exists.</string>
+    <string name="auth_error_weak_password">Password must be at least 6 characters.</string>
+    <string name="auth_error_too_many_requests">Too many attempts. Please try again later.</string>
+    <string name="auth_error_network">No internet connection. Please check your network and try again.</string>
+    <string name="auth_error_unknown">Authentication failed. Please try again.</string>
+    <string name="auth_google_error_no_account">No Google account found on this device.</string>
+    <string name="auth_google_error_invalid_credential">Could not verify your Google credentials. Please try again.</string>
+    <string name="auth_google_error_unexpected_credential_type">Received an unexpected credential from Google.</string>
+    <string name="auth_google_error_failed">Google sign-in failed. Please try again.</string>
+
+    <!-- Login -->
+    <string name="login_forgot_password">Forgot password?</string>
+    <string name="login_skip_guest">Skip and Continue as Guest</string>
+    <string name="login_no_account_prompt">Don\'t have an account?</string>
+    <string name="login_or_divider">or</string>
+    <string name="login_google_cd">Sign in with Google</string>
+    <string name="login_facebook_cd">Sign in with Facebook</string>
+    <string name="login_error_empty_fields">Please complete both email and password</string>
+    <string name="login_error_empty_email_reset">Please complete the email field with your email</string>
+    <string name="login_welcome_message">Welcome!</string>
+    <string name="login_password_reset_sent">If an account exists for that email, a password reset link has been sent.</string>
+
+    <!-- Signup -->
+    <string name="signup_title">Create Account</string>
+    <string name="signup_have_account_prompt">Already have an account?</string>
+    <string name="signup_success_message">Account created successfully!</string>
+    <string name="signup_error_empty_fields">Email or password cannot be empty</string>
+
+    <!-- Location Permissions -->
+    <string name="permission_location_denied_toast">Location permission is needed to show your position and calculate routes.</string>
+    <string name="permission_settings_dialog_title">Permission required</string>
+    <string name="permission_settings_dialog_message">Location permission is required. In the settings screen:\n\n1. Tap \'Permissions\'\n2. Select \'Location\'\n3. Choose \'Allow only while using the app\'</string>
+    <string name="permission_settings_dialog_confirm">Go to settings</string>
+    <string name="permission_rationale_dialog_title">Location Access Needed</string>
+    <string name="permission_rationale_dialog_message">TakeMe needs your location to show your position on the map and calculate routes to your destination.</string>
+    <string name="permission_rationale_dialog_confirm">Grant Permission</string>
+
+    <!-- Favorites -->
+    <string name="favorites_empty_message">No saved favorite routes yet</string>
+    <string name="favorites_start_location_cd">Start Location</string>
+    <string name="favorites_destination_cd">Destination</string>
+    <string name="favorites_remove_cd">Remove Favorite</string>
+
+    <!-- Profile -->
+    <string name="profile_screen_title">MY PROFILE</string>
+    <string name="profile_section_general">GENERAL</string>
+    <string name="profile_edit_title">Edit Profile</string>
+    <string name="profile_edit_subtitle">Name, phone, email</string>
+    <string name="profile_change_password_title">Change Password</string>
+    <string name="profile_change_password_subtitle">Change account password</string>
+    <string name="profile_terms_title">Terms of Use</string>
+    <string name="profile_terms_subtitle">Legal and privacy</string>
+    <string name="profile_add_card_title">Add Card</string>
+    <string name="profile_add_card_subtitle">Manage payment methods</string>
+    <string name="profile_section_preferences">PREFERENCES</string>
+    <string name="profile_notifications_title">Notifications</string>
+    <string name="profile_notifications_subtitle">Push and email notifications</string>
+    <string name="profile_faq_title">FAQ &amp; Support</string>
+    <string name="profile_faq_subtitle">Help center and contact us</string>
+    <string name="profile_logout_title">Log Out</string>
+    <string name="profile_logout_subtitle">Log out from this device</string>
+    <string name="profile_logging_out_subtitle">Logging out...</string>
+    <string name="profile_picture_cd">User Profile Picture</string>
+    <string name="profile_default_user_name">TakeMe User</string>
+    <string name="profile_guest_name">Guest</string>
+    <string name="profile_not_signed_in">Not signed in</string>
+
+    <!-- Map & Navigation -->
+    <string name="map_search_placeholder">Search places or destination...</string>
+    <string name="map_clear_search_cd">Clear Search</string>
+    <string name="map_cancel_route_cd">Cancel Route</string>
+    <string name="map_my_location_cd">My location</string>
+    <string name="map_weather_forecast_cd">Weather Forecast</string>
+    <string name="map_action_directions">Directions</string>
+    <string name="map_action_start">Start</string>
+    <string name="map_off_route_label">Off route</string>
+    <string name="map_action_recalculate">Recalculate</string>
+    <string name="map_recalculating_route">Recalculating route...</string>
+    <string name="map_distance_meters">%1$d m</string>
+    <string name="map_distance_km_decimal">%1$.1f km</string>
+    <string name="map_distance_km_whole">%1$d km</string>
+    <string name="map_my_location">My Location</string>
+    <string name="map_pinned_location">Pinned location</string>
+    <string name="map_error_no_places_found">No places found</string>
+    <string name="map_error_search_network">Search failed. Check your internet connection.</string>
+    <string name="map_error_search_server">Search service unavailable. Please try again.</string>
+    <string name="map_error_search_invalid_response">Search failed due to an unexpected response.</string>
+    <string name="map_error_route_not_found">Could not find a route to this location</string>
+    <string name="map_error_reroute_not_found">Could not find a new route to your destination</string>
+    <string name="map_error_favorite_route_load">Could not load favorite route. Please try again.</string>
+    <string name="map_error_route_network">Could not load route. Check your internet connection.</string>
+    <string name="map_error_route_server">Routing service unavailable. Please try again.</string>
+    <string name="map_error_route_invalid_response">Could not load route due to an unexpected response.</string>
+    <string name="map_error_weather_location_unavailable">Unable to get your current location for weather. Check GPS and try again.</string>
+    <string name="map_error_location_unavailable">Unable to get your current location. Check GPS and try again.</string>
+
+    <!-- Arrived to Destination -->
+    <string name="arrived_congratulations_title">Congratulations!\nYou\'ve arrived at your destination.</string>
+    <string name="arrived_default_start_location">Start Location</string>
+    <string name="arrived_default_destination">Destination</string>
+    <string name="arrived_save_favorite_cd">Save Favorite Route</string>
+    <string name="arrived_save_dialog_title">Name Favorite Route</string>
+    <string name="arrived_save_dialog_start_label">Starting Place Name</string>
+    <string name="arrived_save_dialog_destination_label">Destination Place Name</string>
+    <string name="arrived_error_missing_places">Could not save route. Location data is missing.</string>
+    <string name="arrived_favorite_saved_message">Route saved to favorites!</string>
+    <string name="arrived_error_save_favorite">Could not save favorite route.</string>
+    <string name="arrived_favorite_removed_message">Route removed from favorites!</string>
+    <string name="arrived_error_remove_favorite">Could not remove favorite route.</string>
+
+    <!-- Weather -->
+    <string name="weather_screen_title">Weather Forecast</string>
 </resources>

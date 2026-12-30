@@ -1,6 +1,7 @@
 package com.gfreeman.takeme.home.view.map
 
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,7 +83,6 @@ import com.gfreeman.takeme.home.viewmodel.map.SearchUiState
 import com.gfreeman.takeme.home.viewmodel.map.hasRoute
 import com.gfreeman.takeme.home.viewmodel.map.isActive
 import kotlinx.coroutines.flow.Flow
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -99,6 +100,8 @@ fun MapScreen(
     val hasRoute = navigation.hasRoute
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val myLocationLabel = stringResource(R.string.map_my_location)
+    val pinnedLocationLabel = stringResource(R.string.map_pinned_location)
 
     fun withLocationPermission(action: () -> Unit) {
         if (PermissionUtils.hasLocationPermission(context)) {
@@ -109,7 +112,7 @@ fun MapScreen(
     }
 
     MapScreenEffects(
-        errorMessage = uiState.errorMessage,
+        errorMessageRes = uiState.errorMessageRes,
         navigateToWeather = uiState.navigateToWeather,
         isNavigationActive = navigation.isActive,
         arrivalEvent = viewModel.arrivalEvent,
@@ -170,7 +173,9 @@ fun MapScreen(
                     viewModel.clearSearchResults()
                 },
                 onDestinationSelected = { place ->
-                    withLocationPermission { viewModel.selectDestination(place) }
+                    withLocationPermission {
+                        viewModel.selectDestination(place, myLocationLabel)
+                    }
                 },
                 onSearchDestination = {
                     viewModel.performSearchPlaces()
@@ -185,7 +190,10 @@ fun MapScreen(
                 onDirectionsClick = {
                     withLocationPermission {
                         if (uiState.selectedPoint != null) {
-                            viewModel.drawRouteToSelectedPoint()
+                            viewModel.drawRouteToSelectedPoint(
+                                defaultStartName = myLocationLabel,
+                                defaultDestinationName = pinnedLocationLabel
+                            )
                         }
                     }
                 },
@@ -203,7 +211,7 @@ fun MapScreen(
 
 @Composable
 private fun MapScreenEffects(
-    errorMessage: String?,
+    @StringRes errorMessageRes: Int?,
     navigateToWeather: Point?,
     isNavigationActive: Boolean,
     arrivalEvent: Flow<ArrivalEvent>,
@@ -216,9 +224,9 @@ private fun MapScreenEffects(
     val view = LocalView.current
     val currentOnArrived by rememberUpdatedState(onArrived)
 
-    LaunchedEffect(errorMessage) {
-        errorMessage?.let { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    LaunchedEffect(errorMessageRes) {
+        errorMessageRes?.let { msgRes ->
+            Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show()
             onClearMessages()
         }
     }
@@ -273,7 +281,7 @@ private fun MapBottomOverlay(
             exit = fadeOut() + slideOutVertically { it }
         ) {
             MapActionFab(
-                text = "Directions",
+                text = stringResource(R.string.map_action_directions),
                 onClick = onDirectionsClick,
                 isLoading = routeLoadingSource == RouteLoadingSource.SELECTED_POINT
             )
@@ -284,7 +292,7 @@ private fun MapBottomOverlay(
             exit = fadeOut() + slideOutVertically { it }
         ) {
             MapActionFab(
-                text = "Start",
+                text = stringResource(R.string.map_action_start),
                 onClick = onStartNavigationClick
             )
         }
@@ -323,14 +331,14 @@ fun MapSearchBar(
             onValueChange = { text ->
                 onValueChange(text)
             },
-            placeholder = { Text("Search places or destination...") },
+            placeholder = { Text(stringResource(R.string.map_search_placeholder)) },
             leadingIcon = {
                 if (searchState.isSearching || isLoadingSearchRoute) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                 } else {
                     Icon(
                         imageVector = Icons.Default.Search,
-                        contentDescription = "Search Icon",
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -338,7 +346,10 @@ fun MapSearchBar(
             trailingIcon = {
                 if (searchState.query.isNotEmpty()) {
                     IconButton(onClick = onClearSearchClicked) {
-                        Icon(imageVector = Icons.Default.Close, contentDescription = "Clear Search")
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.map_clear_search_cd)
+                        )
                     }
                 }
             },
@@ -440,7 +451,7 @@ fun FabColumn(
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_map_cancel_route),
-                        contentDescription = "Cancel Route"
+                        contentDescription = stringResource(R.string.map_cancel_route_cd)
                     )
                 }
             }
@@ -460,7 +471,7 @@ fun FabColumn(
                 } else{
                     Icon(
                         painterResource(R.drawable.ic_my_location_24),
-                        contentDescription = "My location"
+                        contentDescription = stringResource(R.string.map_my_location_cd)
                     )
                 }
             }
@@ -471,7 +482,7 @@ fun FabColumn(
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_forecast_sunny),
-                    contentDescription = "Weather Forecast",
+                    contentDescription = stringResource(R.string.map_weather_forecast_cd),
                     tint = null,
                     modifier = Modifier.size(36.dp)
                 )
@@ -540,7 +551,7 @@ private fun OffRouteBanner(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Off route",
+                        text = stringResource(R.string.map_off_route_label),
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -550,7 +561,7 @@ private fun OffRouteBanner(
                         onClick = onRecalculateClick,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
-                        Text(text = "Recalculate")
+                        Text(text = stringResource(R.string.map_action_recalculate))
                     }
                 }
                 RouteDeviationState.RECALCULATING -> {
@@ -560,7 +571,7 @@ private fun OffRouteBanner(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Recalculating route...",
+                        text = stringResource(R.string.map_recalculating_route),
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -572,11 +583,12 @@ private fun OffRouteBanner(
     }
 }
 
+@Composable
 private fun formatDistance(distanceMeters: Double): String {
     val roundedMeters = distanceMeters.roundToInt()
     return when {
-        roundedMeters < 1000 -> "$roundedMeters m"
-        distanceMeters < 10_000.0 -> String.format(Locale.getDefault(), "%.1f km", distanceMeters / 1000.0)
-        else -> "${(distanceMeters / 1000.0).roundToInt()} km"
+        roundedMeters < 1000 -> stringResource(R.string.map_distance_meters, roundedMeters)
+        distanceMeters < 10_000.0 -> stringResource(R.string.map_distance_km_decimal, distanceMeters / 1000.0)
+        else -> stringResource(R.string.map_distance_km_whole, (distanceMeters / 1000.0).roundToInt())
     }
 }

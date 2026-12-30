@@ -90,7 +90,7 @@ fun HomeScreen(
             }
             Toast.makeText(
                 context,
-                "Location permission is needed to show your position and calculate routes.",
+                R.string.permission_location_denied_toast,
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -121,9 +121,9 @@ fun HomeScreen(
     if (showRationaleDialog){
         if (isDeniedPermanently){
             PermissionAlertDialog(
-                dialogTitle = "Permission required",
-                dialogContent = "Location permission is required. In the settings screen:\n\n1. Tap 'Permissions'\n2. Select 'Location'\n3. Choose 'Allow only while using the app'",
-                confirmButtonText = "Go to settings",
+                dialogTitle = stringResource(R.string.permission_settings_dialog_title),
+                dialogContent = stringResource(R.string.permission_settings_dialog_message),
+                confirmButtonText = stringResource(R.string.permission_settings_dialog_confirm),
                 onDismissRequest = {
                     showRationaleDialog = false
                 },
@@ -135,9 +135,9 @@ fun HomeScreen(
             )
         } else {
             PermissionAlertDialog(
-                dialogTitle = "Location Access Needed",
-                dialogContent = "TakeMe needs your location to show your position on the map and calculate routes to your destination.",
-                confirmButtonText = "Grant Permission",
+                dialogTitle = stringResource(R.string.permission_rationale_dialog_title),
+                dialogContent = stringResource(R.string.permission_rationale_dialog_message),
+                confirmButtonText = stringResource(R.string.permission_rationale_dialog_confirm),
                 onDismissRequest = {
                     showRationaleDialog = false
                 },
@@ -232,7 +232,7 @@ fun PermissionAlertDialog(
         icon = {
             Icon(
                 Icons.Default.Warning,
-                contentDescription = ""
+                contentDescription = null
             )
         },
         title = {
@@ -260,7 +260,7 @@ fun PermissionAlertDialog(
                 onClick = onDismissRequest
             ) {
                 Text(
-                    text = "Dismiss"
+                    text = stringResource(R.string.common_dismiss)
                 )
             }
         }

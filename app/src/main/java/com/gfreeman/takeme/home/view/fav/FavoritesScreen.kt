@@ -29,10 +29,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.favs.FavoriteRoute
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.viewmodel.favs.FavoritesUiState
@@ -76,7 +78,7 @@ fun FavoritesContent(
             }
             uiState.favorites.isEmpty() -> {
                 Text(
-                    text = "No saved favorite routes yet",
+                    text = stringResource(R.string.favorites_empty_message),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -136,7 +138,7 @@ fun FavoriteRouteCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Outlined.Place,
-                        contentDescription = "Start Location",
+                        contentDescription = stringResource(R.string.favorites_start_location_cd),
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -155,7 +157,7 @@ fun FavoriteRouteCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.LocationOn,
-                        contentDescription = "Destination",
+                        contentDescription = stringResource(R.string.favorites_destination_cd),
                         tint = MaterialTheme.colorScheme.secondary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -182,7 +184,7 @@ fun FavoriteRouteCard(
             IconButton(onClick = onDeleteClick) {
                 Icon(
                     imageVector = Icons.Default.Favorite,
-                    contentDescription = "Remove Favorite",
+                    contentDescription = stringResource(R.string.favorites_remove_cd),
                     tint = MaterialTheme.colorScheme.error
                 )
             }

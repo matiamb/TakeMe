@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -86,7 +87,7 @@ fun AuthHeader(
     ) {
         Image(
             painter = painterResource(id = R.drawable.app_logo),
-            contentDescription = "App Icon",
+            contentDescription = null,
             modifier = Modifier.size(80.dp)
         )
 
@@ -110,11 +111,11 @@ fun AuthEmailField(
     OutlinedTextField(
         value = email,
         onValueChange = onEmailChange,
-        label = { Text("Email") },
+        label = { Text(stringResource(R.string.auth_email_label)) },
         leadingIcon = {
             Icon(
                 imageVector = Icons.Default.Email,
-                contentDescription = "Email Icon",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary
             )
         },
@@ -138,11 +139,11 @@ fun AuthPasswordField(
     OutlinedTextField(
         value = password,
         onValueChange = onPasswordChange,
-        label = { Text("Password") },
+        label = { Text(stringResource(R.string.auth_password_label)) },
         leadingIcon = {
             Icon(
                 imageVector = Icons.Default.Lock,
-                contentDescription = "Lock Icon",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary
             )
         },
@@ -155,7 +156,7 @@ fun AuthPasswordField(
                 }
                 Icon(
                     painter = painterResource(id = iconRes),
-                    contentDescription = "Toggle Password Visibility",
+                    contentDescription = stringResource(R.string.auth_toggle_password_visibility_cd),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }

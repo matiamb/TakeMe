@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -67,7 +68,7 @@ fun ProfileScreen(
     ) {
         // Screen Title
         Text(
-            text = "MY PROFILE",
+            text = stringResource(R.string.profile_screen_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.fillMaxWidth(),
@@ -77,44 +78,54 @@ fun ProfileScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // User Header Card
+        val displayName = if (uiState.isGuest) {
+            stringResource(R.string.profile_guest_name)
+        } else {
+            uiState.name.ifBlank { stringResource(R.string.profile_default_user_name) }
+        }
+        val displayEmail = if (uiState.isGuest) {
+            stringResource(R.string.profile_not_signed_in)
+        } else {
+            uiState.email
+        }
         UserProfileCard(
-            name = uiState.name.ifEmpty { "User Name" },
-            email = uiState.email.ifEmpty { "user@example.com" },
+            name = displayName,
+            email = displayEmail,
             photoUrl = uiState.profilePic
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // General Settings Card
-        ProfileCardSection(title = "GENERAL") {
+        ProfileCardSection(title = stringResource(R.string.profile_section_general)) {
             ProfileOptionItem(
                 iconRes = R.drawable.user_settings_item,
-                title = "Edit Profile",
-                subtitle = "Name, phone, email",
+                title = stringResource(R.string.profile_edit_title),
+                subtitle = stringResource(R.string.profile_edit_subtitle),
                 onClick = { /* Handle Edit Profile */ },
                 enabled = !uiState.isLoggingOut
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             ProfileOptionItem(
                 iconRes = R.drawable.key_password_settings,
-                title = "Change Password",
-                subtitle = "Change account password",
+                title = stringResource(R.string.profile_change_password_title),
+                subtitle = stringResource(R.string.profile_change_password_subtitle),
                 onClick = { /* Handle Change Password */ },
                 enabled = !uiState.isLoggingOut
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             ProfileOptionItem(
                 iconRes = R.drawable.user_terms_settings,
-                title = "Terms of Use",
-                subtitle = "Legal and privacy",
+                title = stringResource(R.string.profile_terms_title),
+                subtitle = stringResource(R.string.profile_terms_subtitle),
                 onClick = { /* Handle Terms */ },
                 enabled = !uiState.isLoggingOut
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             ProfileOptionItem(
                 iconRes = R.drawable.credit_card_settings,
-                title = "Add Card",
-                subtitle = "Manage payment methods",
+                title = stringResource(R.string.profile_add_card_title),
+                subtitle = stringResource(R.string.profile_add_card_subtitle),
                 onClick = { /* Handle Add Card */ },
                 enabled = !uiState.isLoggingOut
             )
@@ -123,27 +134,31 @@ fun ProfileScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // Preferences Settings Card
-        ProfileCardSection(title = "PREFERENCES") {
+        ProfileCardSection(title = stringResource(R.string.profile_section_preferences)) {
             ProfileOptionItem(
                 iconRes = R.drawable.notification_settings,
-                title = "Notifications",
-                subtitle = "Push and email notifications",
+                title = stringResource(R.string.profile_notifications_title),
+                subtitle = stringResource(R.string.profile_notifications_subtitle),
                 onClick = { /* Handle Notifications */ },
                 enabled = !uiState.isLoggingOut
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             ProfileOptionItem(
                 iconRes = R.drawable.help_settings,
-                title = "FAQ & Support",
-                subtitle = "Help center and contact us",
+                title = stringResource(R.string.profile_faq_title),
+                subtitle = stringResource(R.string.profile_faq_subtitle),
                 onClick = { /* Handle FAQ */ },
                 enabled = !uiState.isLoggingOut
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             ProfileOptionItem(
                 iconRes = R.drawable.user_logout_settings,
-                title = "Log Out",
-                subtitle = if (uiState.isLoggingOut) "Logging out..." else "Log out from this device",
+                title = stringResource(R.string.profile_logout_title),
+                subtitle = if (uiState.isLoggingOut) {
+                    stringResource(R.string.profile_logging_out_subtitle)
+                } else {
+                    stringResource(R.string.profile_logout_subtitle)
+                },
                 onClick = {
                     viewModel.logOut()
                 },
@@ -177,7 +192,7 @@ fun UserProfileCard(
             val defaultAvatar = painterResource(id = R.drawable.user_circle_profile_com)
             AsyncImage(
                 model = photoUrl,
-                contentDescription = "User Profile Picture",
+                contentDescription = stringResource(R.string.profile_picture_cd),
                 placeholder = defaultAvatar, // shown while downloading
                 error = defaultAvatar,       // shown if offline or download fails
                 fallback = defaultAvatar,    // shown when photoUrl is null (email/guest users)
@@ -275,7 +290,7 @@ fun ProfileOptionItem(
         } else {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "Navigate",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.outline
             )
         }
