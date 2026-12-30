@@ -56,14 +56,14 @@ import com.gfreeman.takeme.ui.theme.TakeMeTheme
 @Composable
 fun FavoritesScreen(
     viewModel: FavoritesViewModel,
-    onRouteClick: (Place, Place) -> Unit
+    onFavoriteClick: (FavoriteItem) -> Unit
 ) {
     // Collect StateFlow as Compose State with Lifecycle awareness (stops observing when UI is stopped)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     FavoritesContent(
         uiState = uiState,
-        onRouteClick = onRouteClick,
+        onFavoriteClick = onFavoriteClick,
         onDeleteClick = { favorite: FavoriteItem -> viewModel.deleteFavorite(favorite) }
     )
 }
@@ -71,7 +71,7 @@ fun FavoritesScreen(
 @Composable
 fun FavoritesContent(
     uiState: FavoritesUiState,
-    onRouteClick: (Place, Place) -> Unit,
+    onFavoriteClick: (FavoriteItem) -> Unit,
     onDeleteClick: (FavoriteItem) -> Unit
 ) {
     Box(
@@ -104,14 +104,14 @@ fun FavoritesContent(
                             is FavoriteItem.Route -> {
                                 FavoriteRouteCard(
                                     route = favorite,
-                                    onClick = { onRouteClick(favorite.startPlace, favorite.destinationPlace) },
+                                    onClick = { onFavoriteClick(favorite) },
                                     onDeleteClick = { onDeleteClick(favorite) }
                                 )
                             }
                             is FavoriteItem.Destination -> {
                                 FavoriteDestinationCard(
                                     destination = favorite,
-                                    onClick = { },
+                                    onClick = { onFavoriteClick(favorite) },
                                     onDeleteClick = { onDeleteClick(favorite) }
                                 )
                             }

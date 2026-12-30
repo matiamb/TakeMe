@@ -226,7 +226,8 @@ class MapViewModel @Inject constructor(
             navigationTracker.setPreviewRoute(
                 startPlace = startPlace,
                 destinationPlace = destination,
-                routePoints = latLngRoute
+                routePoints = latLngRoute,
+                isFromFavorites = true
             )
             _localState.update {
                 it.copy(
@@ -236,6 +237,19 @@ class MapViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    /**
+     * Fetches a route from the user's current position to a saved favorite destination.
+     */
+    fun getRouteToFavoriteDestination(destination: Place, defaultStartName: String) {
+        loadRoute(
+            destination = destination,
+            source = null,
+            defaultStartName = defaultStartName,
+            cancelExisting = true,
+            isFromFavorites = true
+        )
     }
 
     /**
@@ -497,16 +511,23 @@ class MapViewModel @Inject constructor(
      */
     private fun loadRoute(
         destination: Place,
-        source: RouteLoadingSource,
-        defaultStartName: String
+        source: RouteLoadingSource?,
+        defaultStartName: String,
+        cancelExisting: Boolean = false,
+        isFromFavorites: Boolean = false
     ) {
-        if (routeJob?.isActive == true) return
+        if (cancelExisting) {
+            routeJob?.cancel()
+        } else if (routeJob?.isActive == true) {
+            return
+        }
 
         routeJob = viewModelScope.launch {
+            val keepSelectedPoint = source == RouteLoadingSource.SELECTED_POINT
             _localState.update {
                 it.copy(
-                    selectedPoint = if (source == RouteLoadingSource.SEARCH) null else it.selectedPoint,
-                    isSelectedPointSaved = if (source == RouteLoadingSource.SEARCH) false else it.isSelectedPointSaved,
+                    selectedPoint = if (keepSelectedPoint) it.selectedPoint else null,
+                    isSelectedPointSaved = if (keepSelectedPoint) it.isSelectedPointSaved else false,
                     errorMessageRes = null,
                     routeLoadingSource = source
                 )
@@ -552,7 +573,8 @@ class MapViewModel @Inject constructor(
                 navigationTracker.setPreviewRoute(
                     startPlace = start,
                     destinationPlace = destination,
-                    routePoints = latLngRoute
+                    routePoints = latLngRoute,
+                    isFromFavorites = isFromFavorites
                 )
                 _localState.update {
                     it.copy(
@@ -564,11 +586,13 @@ class MapViewModel @Inject constructor(
                     )
                 }
             } finally {
-                _localState.update {
-                    if (it.routeLoadingSource == source) {
-                        it.copy(routeLoadingSource = null)
-                    } else {
-                        it
+                if (source != null) {
+                    _localState.update {
+                        if (it.routeLoadingSource == source) {
+                            it.copy(routeLoadingSource = null)
+                        } else {
+                            it
+                        }
                     }
                 }
             }

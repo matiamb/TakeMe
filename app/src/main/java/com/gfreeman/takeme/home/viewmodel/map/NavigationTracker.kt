@@ -59,13 +59,15 @@ class NavigationTracker @Inject constructor(
     fun setPreviewRoute(
         startPlace: Place,
         destinationPlace: Place,
-        routePoints: List<LatLng>
+        routePoints: List<LatLng>,
+        isFromFavorites: Boolean = false
     ) {
         stopTracking()
         _state.value = NavigationUiState.Preview(
             startPlace = startPlace,
             destinationPlace = destinationPlace,
-            routePoints = routePoints
+            routePoints = routePoints,
+            isFromFavorites = isFromFavorites
         )
     }
 

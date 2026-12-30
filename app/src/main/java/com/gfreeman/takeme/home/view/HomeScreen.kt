@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.gfreeman.takeme.R
+import com.gfreeman.takeme.home.model.favs.FavoriteItem
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.Point
 import com.gfreeman.takeme.home.view.fav.FavoritesScreen
@@ -73,6 +74,7 @@ fun HomeScreen(
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(HomeTab.MAP) }
     val context = LocalContext.current
+    val myLocationLabel = stringResource(R.string.map_my_location)
 
     var showRationaleDialog by remember { mutableStateOf(false) }
     var isDeniedPermanently by rememberSaveable { mutableStateOf(false) }
@@ -188,10 +190,19 @@ fun HomeScreen(
                         HomeTab.FAVORITES -> {
                             FavoritesScreen(
                                 viewModel = favoritesViewModel,
-                                onRouteClick = { startPlace: Place, destinationPlace: Place ->
-                                    if (PermissionUtils.hasLocationPermission(context)){
+                                onFavoriteClick = { favorite ->
+                                    if (PermissionUtils.hasLocationPermission(context)) {
                                         selectedTab = HomeTab.MAP
-                                        mapViewModel.getRouteFromFavs(startPlace, destinationPlace)
+                                        when (favorite) {
+                                            is FavoriteItem.Route -> mapViewModel.getRouteFromFavs(
+                                                startPlace = favorite.startPlace,
+                                                destination = favorite.destinationPlace
+                                            )
+                                            is FavoriteItem.Destination -> mapViewModel.getRouteToFavoriteDestination(
+                                                destination = favorite.destinationPlace,
+                                                defaultStartName = myLocationLabel
+                                            )
+                                        }
                                     } else {
                                         checkAndRequestPermissions()
                                     }

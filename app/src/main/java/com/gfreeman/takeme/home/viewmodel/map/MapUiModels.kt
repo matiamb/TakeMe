@@ -38,7 +38,8 @@ sealed interface NavigationUiState {
     data class Preview(
         val startPlace: Place,
         val destinationPlace: Place,
-        val routePoints: List<LatLng>
+        val routePoints: List<LatLng>,
+        val isFromFavorites: Boolean = false
     ) : NavigationUiState
 
     data class Active(
