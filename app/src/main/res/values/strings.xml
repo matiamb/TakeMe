@@ -57,6 +57,11 @@
 
     <!-- Favorites -->
     <string name="favorites_empty_message">No saved favorites yet</string>
+    <string name="favorites_empty_destinations_message">No saved favorite destinations yet</string>
+    <string name="favorites_empty_routes_message">No saved favorite routes yet</string>
+    <string name="favorites_filter_all">All</string>
+    <string name="favorites_filter_destinations">Destinations</string>
+    <string name="favorites_filter_routes">Routes</string>
     <string name="favorites_start_location_cd">Start Location</string>
     <string name="favorites_destination_cd">Destination</string>
     <string name="favorites_remove_cd">Remove Favorite</string>

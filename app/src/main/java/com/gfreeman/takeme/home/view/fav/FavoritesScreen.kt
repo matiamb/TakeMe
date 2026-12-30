@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +43,7 @@ import com.gfreeman.takeme.home.model.favs.FavoriteItem
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.Point
 import com.gfreeman.takeme.home.model.map.formatPlaceDisplayName
+import com.gfreeman.takeme.home.viewmodel.favs.FavoriteFilter
 import com.gfreeman.takeme.home.viewmodel.favs.FavoritesUiState
 import com.gfreeman.takeme.home.viewmodel.favs.FavoritesViewModel
 import com.gfreeman.takeme.ui.theme.TakeMeTheme
@@ -64,7 +66,8 @@ fun FavoritesScreen(
     FavoritesContent(
         uiState = uiState,
         onFavoriteClick = onFavoriteClick,
-        onDeleteClick = { favorite: FavoriteItem -> viewModel.deleteFavorite(favorite) }
+        onDeleteClick = { favorite: FavoriteItem -> viewModel.deleteFavorite(favorite) },
+        onFilterSelected = { filter -> viewModel.selectFilter(filter) }
     )
 }
 
@@ -72,54 +75,114 @@ fun FavoritesScreen(
 fun FavoritesContent(
     uiState: FavoritesUiState,
     onFavoriteClick: (FavoriteItem) -> Unit,
-    onDeleteClick: (FavoriteItem) -> Unit
+    onDeleteClick: (FavoriteItem) -> Unit,
+    onFilterSelected: (FavoriteFilter) -> Unit
 ) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        when {
-            uiState.isLoading -> {
+    when {
+        uiState.isLoading -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
                 CircularProgressIndicator()
             }
-            uiState.favorites.isEmpty() -> {
+        }
+        uiState.allFavorites.isEmpty() -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     text = stringResource(R.string.favorites_empty_message),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            else -> {
-                // LazyColumn is the Compose equivalent of RecyclerView
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(
-                        items = uiState.favorites,
-                        key = { favorite -> favorite.id }
-                    ) { favorite ->
-                        when (favorite) {
-                            is FavoriteItem.Route -> {
-                                FavoriteRouteCard(
-                                    route = favorite,
-                                    onClick = { onFavoriteClick(favorite) },
-                                    onDeleteClick = { onDeleteClick(favorite) }
-                                )
-                            }
-                            is FavoriteItem.Destination -> {
-                                FavoriteDestinationCard(
-                                    destination = favorite,
-                                    onClick = { onFavoriteClick(favorite) },
-                                    onDeleteClick = { onDeleteClick(favorite) }
-                                )
+        }
+        else -> {
+            Column(modifier = Modifier.fillMaxSize()) {
+                FavoriteFilterRow(
+                    selectedFilter = uiState.selectedFilter,
+                    onFilterSelected = onFilterSelected
+                )
+
+                if (uiState.filteredFavorites.isEmpty()) {
+                    val emptyMessageRes = when (uiState.selectedFilter) {
+                        FavoriteFilter.ALL -> R.string.favorites_empty_message
+                        FavoriteFilter.DESTINATIONS -> R.string.favorites_empty_destinations_message
+                        FavoriteFilter.ROUTES -> R.string.favorites_empty_routes_message
+                    }
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(emptyMessageRes),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    // LazyColumn is the Compose equivalent of RecyclerView
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(
+                            items = uiState.filteredFavorites,
+                            key = { favorite -> favorite.id }
+                        ) { favorite ->
+                            when (favorite) {
+                                is FavoriteItem.Route -> {
+                                    FavoriteRouteCard(
+                                        route = favorite,
+                                        onClick = { onFavoriteClick(favorite) },
+                                        onDeleteClick = { onDeleteClick(favorite) }
+                                    )
+                                }
+                                is FavoriteItem.Destination -> {
+                                    FavoriteDestinationCard(
+                                        destination = favorite,
+                                        onClick = { onFavoriteClick(favorite) },
+                                        onDeleteClick = { onDeleteClick(favorite) }
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FavoriteFilterRow(
+    selectedFilter: FavoriteFilter,
+    onFilterSelected: (FavoriteFilter) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FilterChip(
+            selected = selectedFilter == FavoriteFilter.ALL,
+            onClick = { onFilterSelected(FavoriteFilter.ALL) },
+            label = { Text(stringResource(R.string.favorites_filter_all)) }
+        )
+        FilterChip(
+            selected = selectedFilter == FavoriteFilter.DESTINATIONS,
+            onClick = { onFilterSelected(FavoriteFilter.DESTINATIONS) },
+            label = { Text(stringResource(R.string.favorites_filter_destinations)) }
+        )
+        FilterChip(
+            selected = selectedFilter == FavoriteFilter.ROUTES,
+            onClick = { onFilterSelected(FavoriteFilter.ROUTES) },
+            label = { Text(stringResource(R.string.favorites_filter_routes)) }
+        )
     }
 }
 
