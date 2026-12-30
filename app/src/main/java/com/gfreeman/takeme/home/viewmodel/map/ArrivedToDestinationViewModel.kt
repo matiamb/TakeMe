@@ -4,8 +4,8 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gfreeman.takeme.R
+import com.gfreeman.takeme.home.model.favs.FavoriteItem
 import com.gfreeman.takeme.home.model.favs.FavoriteRepository
-import com.gfreeman.takeme.home.model.favs.FavoriteRoute
 import com.gfreeman.takeme.home.model.favs.ResultError
 import com.gfreeman.takeme.home.model.favs.ResultOk
 import com.gfreeman.takeme.home.model.map.Place
@@ -127,8 +127,8 @@ class ArrivedToDestinationViewModel @Inject constructor(
                 if (isFav) {
                     val dateFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
                     val currentDate = dateFormat.format(Date())
-                    val resultId = favoriteRepository.saveFavoriteRoute(
-                        FavoriteRoute(
+                    val resultId = favoriteRepository.saveFavorite(
+                        FavoriteItem.Route(
                             startPlace = start,
                             destinationPlace = finish,
                             date = currentDate
@@ -152,7 +152,7 @@ class ArrivedToDestinationViewModel @Inject constructor(
                     }
                 } else {
                     val idToDelete = savedFavoriteId ?: return@launch
-                    val result = favoriteRepository.deleteFavoriteRoute(idToDelete)
+                    val result = favoriteRepository.deleteFavorite(idToDelete)
                     if (result == ResultOk) {
                         savedFavoriteId = null
                         _uiState.update {

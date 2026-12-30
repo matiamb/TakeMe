@@ -2,8 +2,8 @@ package com.gfreeman.takeme.home.viewmodel.favs
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gfreeman.takeme.home.model.favs.FavoriteItem
 import com.gfreeman.takeme.home.model.favs.FavoriteRepository
-import com.gfreeman.takeme.home.model.favs.FavoriteRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +18,7 @@ import javax.inject.Inject
  */
 data class FavoritesUiState(
     val isLoading: Boolean = true,
-    val favorites: List<FavoriteRoute> = emptyList()
+    val favorites: List<FavoriteItem> = emptyList()
 )
 
 /**
@@ -34,10 +34,10 @@ class FavoritesViewModel @Inject constructor(
     private val repository: FavoriteRepository
 ) : ViewModel() {
 
-    val uiState: StateFlow<FavoritesUiState> = repository.observeFavorites().map { favoriteRoutes ->
+    val uiState: StateFlow<FavoritesUiState> = repository.observeFavorites().map { favorites ->
         FavoritesUiState(
             isLoading = false,
-            favorites = favoriteRoutes
+            favorites = favorites
         )
     }.stateIn(
         scope = viewModelScope,
@@ -46,11 +46,11 @@ class FavoritesViewModel @Inject constructor(
     )
 
     /**
-     * Deletes a favorite route from Repository and updates the UI state.
+     * Deletes a favorite item from Repository and updates the UI state.
      */
-    fun deleteFavoriteRoute(route: FavoriteRoute) {
+    fun deleteFavorite(favorite: FavoriteItem) {
         viewModelScope.launch {
-            repository.deleteFavoriteRoute(route.id)
+            repository.deleteFavorite(favorite.id)
         }
     }
 }

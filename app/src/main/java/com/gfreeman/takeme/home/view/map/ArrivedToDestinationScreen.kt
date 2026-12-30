@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +47,8 @@ import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.map.Place
-import com.gfreeman.takeme.home.viewmodel.map.ArrivedToDestinationUiState
+import com.gfreeman.takeme.home.model.map.formatPlaceDisplayName
+import com.gfreeman.takeme.home.view.fav.SaveFavoriteDialog
 import com.gfreeman.takeme.home.viewmodel.map.ArrivedToDestinationViewModel
 
 /**
@@ -79,15 +78,35 @@ fun ArrivedToDestinationScreen(
 
     if (uiState.showNameDialog) {
         SaveFavoriteDialog(
-            onDismissDialog = { viewModel.dismissDialog() },
-            onSaveFavorite = { viewModel.saveFavoriteWithCustomName() },
-            onStartNameChanged = { startInput ->
-                viewModel.onStartPointNameChanged(startInput)
-            },
-            onFinishNameChanged = {finishInput ->
+            title = stringResource(R.string.arrived_save_dialog_title),
+            destinationNameInput = uiState.destinationNameInput,
+            destinationPlaceholder = formatPlaceDisplayName(uiState.finishPlace?.displayName),
+            onDestinationNameChanged = { finishInput ->
                 viewModel.onDestinationNameChanged(finishInput)
             },
-            uiState = uiState
+            onSave = { viewModel.saveFavoriteWithCustomName() },
+            onDismiss = { viewModel.dismissDialog() },
+            isSaving = uiState.isSavingFavorite,
+            extraContent = {
+                OutlinedTextField(
+                    value = uiState.startPointNameInput,
+                    onValueChange = { startInput ->
+                        viewModel.onStartPointNameChanged(startInput)
+                    },
+                    label = { Text(stringResource(R.string.arrived_save_dialog_start_label)) },
+                    placeholder = {
+                        Text(
+                            text = uiState.startPlace?.displayName ?: "",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    enabled = !uiState.isSavingFavorite,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         )
     }
 
@@ -191,8 +210,8 @@ fun ArrivedRouteCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = finishPlace?.displayName?.split(",")?.take(3)?.joinToString(",")
-                            ?: stringResource(R.string.arrived_default_destination),
+                        text = formatPlaceDisplayName(finishPlace?.displayName)
+                            .ifEmpty { stringResource(R.string.arrived_default_destination) },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -222,69 +241,3 @@ fun ArrivedRouteCard(
         }
     }
 }
-@Composable
-fun SaveFavoriteDialog(
-    onDismissDialog: () -> Unit,
-    onSaveFavorite: () -> Unit,
-    onStartNameChanged: (String) -> Unit,
-    onFinishNameChanged: (String) -> Unit,
-    uiState: ArrivedToDestinationUiState
-){
-    AlertDialog(
-        onDismissRequest = onDismissDialog,
-        title = { Text(stringResource(R.string.arrived_save_dialog_title)) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OutlinedTextField(
-                    value = uiState.startPointNameInput,
-                    onValueChange = { onStartNameChanged(it) },
-                    label = { Text(stringResource(R.string.arrived_save_dialog_start_label)) },
-                    placeholder = {
-                        Text(
-                            text = uiState.startPlace?.displayName ?: ""
-                        )
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = uiState.destinationNameInput,
-                    onValueChange = { onFinishNameChanged(it) },
-                    label = { Text(stringResource(R.string.arrived_save_dialog_destination_label)) },
-                    placeholder = {
-                        Text(
-                            text = formatPlaceInput(uiState.finishPlace?.displayName),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-        },
-        confirmButton = {
-            TextButton(onClick = onSaveFavorite) {
-                Text(stringResource(R.string.common_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissDialog) {
-                Text(stringResource(R.string.common_cancel))
-            }
-        }
-    )
-}
-private fun formatPlaceInput(displayName: String?): String =
-    displayName
-        ?.split(",")
-        ?.take(3)
-        ?.joinToString(",")
-        ?.trim()
-        .orEmpty()

@@ -4,12 +4,15 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gfreeman.takeme.R
+import com.gfreeman.takeme.home.model.favs.FavoriteItem
+import com.gfreeman.takeme.home.model.favs.FavoriteRepository
 import com.gfreeman.takeme.home.model.map.MapRepository
 import com.gfreeman.takeme.home.model.map.MapRequestError
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.PlaceSearchOutcome
 import com.gfreeman.takeme.home.model.map.Point
 import com.gfreeman.takeme.home.model.map.RouteOutcome
+import com.gfreeman.takeme.home.model.map.formatPlaceDisplayName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,6 +26,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.geometry.LatLng
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -54,8 +60,11 @@ data class MapUiState(
     val navigation: NavigationUiState = NavigationUiState.Idle,
     val userLocation: Point? = null,
     val selectedPoint: Point? = null,
+    val isSelectedPointSaved: Boolean = false,
+    val saveDestinationDialog: SaveDestinationDialogState? = null,
     val routeLoadingSource: RouteLoadingSource? = null,
     val isCenteringLocation: Boolean = false,
+    @StringRes val userMessageRes: Int? = null,
     @StringRes val errorMessageRes: Int? = null,
     val navigateToWeather: Point? = null
 ) {
@@ -82,7 +91,8 @@ data class CenterLocationEvent(
 @HiltViewModel
 class MapViewModel @Inject constructor(
     private val mapRepository: MapRepository,
-    private val navigationTracker: NavigationTracker
+    private val navigationTracker: NavigationTracker,
+    private val favoriteRepository: FavoriteRepository
 ) : ViewModel() {
 
     private val _localState = MutableStateFlow(MapUiState())
@@ -221,7 +231,8 @@ class MapViewModel @Inject constructor(
             _localState.update {
                 it.copy(
                     search = it.search.copy(results = emptyList()),
-                    selectedPoint = null
+                    selectedPoint = null,
+                    isSelectedPointSaved = false
                 )
             }
         }
@@ -236,6 +247,7 @@ class MapViewModel @Inject constructor(
         _localState.update {
             it.copy(
                 selectedPoint = null,
+                isSelectedPointSaved = false,
                 routeLoadingSource = null
             )
         }
@@ -246,7 +258,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun clearMessages() {
-        _localState.update { it.copy(errorMessageRes = null) }
+        _localState.update { it.copy(userMessageRes = null, errorMessageRes = null) }
     }
 
     fun getCurrentPosition() {
@@ -312,7 +324,12 @@ class MapViewModel @Inject constructor(
             }
             return
         }
-        _localState.update { it.copy(selectedPoint = point) }
+        _localState.update {
+            it.copy(
+                selectedPoint = point,
+                isSelectedPointSaved = false
+            )
+        }
     }
 
     fun clearSelectedPoint() {
@@ -320,6 +337,7 @@ class MapViewModel @Inject constructor(
         _localState.update {
             it.copy(
                 selectedPoint = null,
+                isSelectedPointSaved = false,
                 routeLoadingSource = null
             )
         }
@@ -337,6 +355,85 @@ class MapViewModel @Inject constructor(
                 source = RouteLoadingSource.SELECTED_POINT,
                 defaultStartName = defaultStartName
             )
+        }
+    }
+
+    fun onSaveSelectedPointClicked(defaultDestinationName: String) {
+        val selectedPoint = _localState.value.selectedPoint ?: return
+        onSaveDestinationClicked(Place(defaultDestinationName, selectedPoint))
+    }
+
+    fun onSaveDestinationClicked(place: Place) {
+        _localState.update {
+            it.copy(saveDestinationDialog = SaveDestinationDialogState(place = place))
+        }
+    }
+
+    fun onSaveDestinationNameChanged(name: String) {
+        _localState.update { state ->
+            val dialog = state.saveDestinationDialog ?: return@update state
+            state.copy(saveDestinationDialog = dialog.copy(nameInput = name))
+        }
+    }
+
+    fun dismissSaveDestinationDialog() {
+        _localState.update { state ->
+            if (state.saveDestinationDialog?.isSaving == true) {
+                state
+            } else {
+                state.copy(saveDestinationDialog = null)
+            }
+        }
+    }
+
+    fun confirmSaveFavoriteDestination() {
+        val dialog = _localState.value.saveDestinationDialog ?: return
+        if (dialog.isSaving) return
+
+        val resolvedName = dialog.nameInput.trim().ifEmpty {
+            formatPlaceDisplayName(dialog.place.displayName).ifEmpty { dialog.place.displayName }
+        }
+        val destinationPlace = dialog.place.copy(displayName = resolvedName)
+
+        viewModelScope.launch {
+            _localState.update { state ->
+                state.copy(
+                    saveDestinationDialog = state.saveDestinationDialog?.copy(isSaving = true)
+                )
+            }
+            try {
+                val currentDate = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).format(Date())
+                val savedId = favoriteRepository.saveFavorite(
+                    FavoriteItem.Destination(
+                        destinationPlace = destinationPlace,
+                        date = currentDate
+                    )
+                )
+                if (savedId != null) {
+                    _localState.update {
+                        it.copy(
+                            saveDestinationDialog = null,
+                            isSelectedPointSaved = true,
+                            userMessageRes = R.string.favorite_destination_saved_message
+                        )
+                    }
+                } else {
+                    _localState.update { state ->
+                        state.copy(
+                            saveDestinationDialog = state.saveDestinationDialog?.copy(isSaving = false),
+                            errorMessageRes = R.string.favorite_destination_save_error
+                        )
+                    }
+                }
+            } finally {
+                _localState.update { state ->
+                    if (state.saveDestinationDialog?.isSaving == true) {
+                        state.copy(saveDestinationDialog = state.saveDestinationDialog.copy(isSaving = false))
+                    } else {
+                        state
+                    }
+                }
+            }
         }
     }
 
@@ -409,6 +506,7 @@ class MapViewModel @Inject constructor(
             _localState.update {
                 it.copy(
                     selectedPoint = if (source == RouteLoadingSource.SEARCH) null else it.selectedPoint,
+                    isSelectedPointSaved = if (source == RouteLoadingSource.SEARCH) false else it.isSelectedPointSaved,
                     errorMessageRes = null,
                     routeLoadingSource = source
                 )
@@ -461,6 +559,7 @@ class MapViewModel @Inject constructor(
                         userLocation = currentPos,
                         search = it.search.copy(results = emptyList()),
                         selectedPoint = null,
+                        isSelectedPointSaved = false,
                         routeLoadingSource = null
                     )
                 }

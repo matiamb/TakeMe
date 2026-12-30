@@ -1,7 +1,7 @@
 package com.gfreeman.takeme.home.model.favs.remote
 
 import android.util.Log
-import com.gfreeman.takeme.home.model.favs.FavoriteRoute
+import com.gfreeman.takeme.home.model.favs.FavoriteItem
 import com.gfreeman.takeme.home.model.favs.ResultDBOperation
 import com.gfreeman.takeme.home.model.favs.ResultError
 import com.gfreeman.takeme.home.model.favs.ResultOk
@@ -28,7 +28,7 @@ class FirestoreFavoritesDataSource(
     private val firestore: FirebaseFirestore,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
-    fun observeFavorites(uid: String): Flow<List<FavoriteRoute>> = callbackFlow {
+    fun observeFavorites(uid: String): Flow<List<FavoriteItem>> = callbackFlow {
         var hasEmitted = false
 
         val registration: ListenerRegistration = userFavoritesCollection(uid)
@@ -44,12 +44,12 @@ class FirestoreFavoritesDataSource(
                 }
 
                 if (snapshot != null) {
-                    val routes = snapshot.documents.mapNotNull { doc ->
-                        doc.toObject(FirestoreFavoriteRoute::class.java)
+                    val favorites = snapshot.documents.mapNotNull { doc ->
+                        doc.toObject(FirestoreFavorite::class.java)
                             ?.toDomain(doc.id)
                     }
                     hasEmitted = true
-                    trySend(routes)
+                    trySend(favorites)
                 }
             }
 
@@ -57,44 +57,44 @@ class FirestoreFavoritesDataSource(
             registration.remove()
         }
     }
-    suspend fun saveFavorite(uid: String, favoriteRoute: FavoriteRoute): String? = withContext(ioDispatcher){
+    suspend fun saveFavorite(uid: String, favorite: FavoriteItem): String? = withContext(ioDispatcher){
         try {
             val documentRef = userFavoritesCollection(uid).document()
-            documentRef.set(favoriteRoute.toFirestoreDto()).await()
+            documentRef.set(favorite.toFirestoreDto()).await()
             documentRef.id
         } catch (e: FirebaseFirestoreException){
-            Log.e(TAG, "Firestore error saving favorite route", e)
+            Log.e(TAG, "Firestore error saving favorite", e)
             null
         } catch (e: FirebaseException){
-            Log.e(TAG, "Firebase error saving favorite route", e)
+            Log.e(TAG, "Firebase error saving favorite", e)
             null
         }
     }
-    suspend fun deleteFavorite(uid: String, routeId: String): ResultDBOperation = withContext(ioDispatcher){
+    suspend fun deleteFavorite(uid: String, favoriteId: String): ResultDBOperation = withContext(ioDispatcher){
         try {
-            userFavoritesCollection(uid).document(routeId).delete().await()
+            userFavoritesCollection(uid).document(favoriteId).delete().await()
             ResultOk
         } catch (e: FirebaseFirestoreException){
-            Log.e(TAG, "Firestore error deleting favorite route", e)
+            Log.e(TAG, "Firestore error deleting favorite", e)
             ResultError
         } catch (e: FirebaseException){
-            Log.e(TAG, "Firebase error deleting favorite route", e)
+            Log.e(TAG, "Firebase error deleting favorite", e)
             ResultError
         }
     }
-    suspend fun findFavoriteById(uid: String, routeId: String): FavoriteRoute? = withContext(ioDispatcher){
+    suspend fun findFavoriteById(uid: String, favoriteId: String): FavoriteItem? = withContext(ioDispatcher){
         try {
-            val snapshot = userFavoritesCollection(uid).document(routeId).get().await()
+            val snapshot = userFavoritesCollection(uid).document(favoriteId).get().await()
             if (!snapshot.exists()){
                 return@withContext null
             } else {
-                snapshot.toObject(FirestoreFavoriteRoute::class.java)?.toDomain(snapshot.id)
+                snapshot.toObject(FirestoreFavorite::class.java)?.toDomain(snapshot.id)
             }
         } catch (e: FirebaseFirestoreException){
-            Log.e(TAG, "Firestore error finding favorite route", e)
+            Log.e(TAG, "Firestore error finding favorite", e)
             null
         } catch (e: FirebaseException){
-            Log.e(TAG, "Firebase error finding favorite route", e)
+            Log.e(TAG, "Firebase error finding favorite", e)
             null
         }
     }

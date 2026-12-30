@@ -56,10 +56,15 @@
     <string name="permission_rationale_dialog_confirm">Grant Permission</string>
 
     <!-- Favorites -->
-    <string name="favorites_empty_message">No saved favorite routes yet</string>
+    <string name="favorites_empty_message">No saved favorites yet</string>
     <string name="favorites_start_location_cd">Start Location</string>
     <string name="favorites_destination_cd">Destination</string>
     <string name="favorites_remove_cd">Remove Favorite</string>
+    <string name="favorites_from_current_location">Route from current location</string>
+    <string name="favorite_destination_dialog_title">Save Favorite Destination</string>
+    <string name="favorite_destination_save_cd">Save Favorite Destination</string>
+    <string name="favorite_destination_saved_message">Destination saved to favorites!</string>
+    <string name="favorite_destination_save_error">Could not save favorite destination.</string>
 
     <!-- Profile -->
     <string name="profile_screen_title">MY PROFILE</string>

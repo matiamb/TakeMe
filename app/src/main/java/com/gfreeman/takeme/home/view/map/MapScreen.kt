@@ -28,6 +28,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
@@ -74,6 +76,8 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.Point
+import com.gfreeman.takeme.home.model.map.formatPlaceDisplayName
+import com.gfreeman.takeme.home.view.fav.SaveFavoriteDialog
 import com.gfreeman.takeme.home.viewmodel.map.ArrivalEvent
 import com.gfreeman.takeme.home.viewmodel.map.MapViewModel
 import com.gfreeman.takeme.home.viewmodel.map.NavigationUiState
@@ -112,6 +116,7 @@ fun MapScreen(
     }
 
     MapScreenEffects(
+        userMessageRes = uiState.userMessageRes,
         errorMessageRes = uiState.errorMessageRes,
         navigateToWeather = uiState.navigateToWeather,
         isNavigationActive = navigation.isActive,
@@ -121,6 +126,18 @@ fun MapScreen(
         onWeatherNavigationHandled = { viewModel.onWeatherNavigationHandled() },
         onArrived = onArrived
     )
+
+    uiState.saveDestinationDialog?.let { dialogState ->
+        SaveFavoriteDialog(
+            title = stringResource(R.string.favorite_destination_dialog_title),
+            destinationNameInput = dialogState.nameInput,
+            destinationPlaceholder = formatPlaceDisplayName(dialogState.place.displayName),
+            onDestinationNameChanged = { viewModel.onSaveDestinationNameChanged(it) },
+            onSave = { viewModel.confirmSaveFavoriteDestination() },
+            onDismiss = { viewModel.dismissSaveDestinationDialog() },
+            isSaving = dialogState.isSaving
+        )
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -186,6 +203,7 @@ fun MapScreen(
             MapBottomOverlay(
                 navigation = navigation,
                 selectedPoint = uiState.selectedPoint,
+                isSelectedPointSaved = uiState.isSelectedPointSaved,
                 routeLoadingSource = uiState.routeLoadingSource,
                 onDirectionsClick = {
                     withLocationPermission {
@@ -196,6 +214,9 @@ fun MapScreen(
                             )
                         }
                     }
+                },
+                onSaveSelectedPointClick = {
+                    viewModel.onSaveSelectedPointClicked(pinnedLocationLabel)
                 },
                 onStartNavigationClick = {
                     withLocationPermission { viewModel.startTrackingLocation() }
@@ -211,6 +232,7 @@ fun MapScreen(
 
 @Composable
 private fun MapScreenEffects(
+    @StringRes userMessageRes: Int?,
     @StringRes errorMessageRes: Int?,
     navigateToWeather: Point?,
     isNavigationActive: Boolean,
@@ -224,7 +246,11 @@ private fun MapScreenEffects(
     val view = LocalView.current
     val currentOnArrived by rememberUpdatedState(onArrived)
 
-    LaunchedEffect(errorMessageRes) {
+    LaunchedEffect(userMessageRes, errorMessageRes) {
+        userMessageRes?.let { msgRes ->
+            Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show()
+            onClearMessages()
+        }
         errorMessageRes?.let { msgRes ->
             Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show()
             onClearMessages()
@@ -253,8 +279,10 @@ private fun MapScreenEffects(
 private fun MapBottomOverlay(
     navigation: NavigationUiState,
     selectedPoint: Point?,
+    isSelectedPointSaved: Boolean,
     routeLoadingSource: RouteLoadingSource?,
     onDirectionsClick: () -> Unit,
+    onSaveSelectedPointClick: () -> Unit,
     onStartNavigationClick: () -> Unit,
     onRecalculateClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -280,11 +308,36 @@ private fun MapBottomOverlay(
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it }
         ) {
-            MapActionFab(
-                text = stringResource(R.string.map_action_directions),
-                onClick = onDirectionsClick,
-                isLoading = routeLoadingSource == RouteLoadingSource.SELECTED_POINT
-            )
+            val isLoadingSelectedPoint = routeLoadingSource == RouteLoadingSource.SELECTED_POINT
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MapActionFab(
+                    text = stringResource(R.string.map_action_directions),
+                    onClick = onDirectionsClick,
+                    isLoading = isLoadingSelectedPoint
+                )
+                FloatingActionButton(
+                    onClick = { if (!isLoadingSelectedPoint) onSaveSelectedPointClick() },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                ) {
+                    Icon(
+                        imageVector = if (isSelectedPointSaved) {
+                            Icons.Default.Favorite
+                        } else {
+                            Icons.Default.FavoriteBorder
+                        },
+                        contentDescription = stringResource(R.string.favorite_destination_save_cd),
+                        tint = if (isSelectedPointSaved) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        }
+                    )
+                }
+            }
         }
         AnimatedVisibility(
             visible = navigation is NavigationUiState.Preview,

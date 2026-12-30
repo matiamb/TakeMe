@@ -3,7 +3,7 @@ package com.gfreeman.takeme.home.model.favs
 import android.database.sqlite.SQLiteException
 import android.util.Log
 import com.gfreeman.takeme.home.model.db.FavoritesDao
-import com.gfreeman.takeme.home.model.db.entities.FavoriteRouteEntity
+import com.gfreeman.takeme.home.model.db.entities.FavoriteEntity
 import com.gfreeman.takeme.home.model.db.entities.toDomain
 import com.gfreeman.takeme.home.model.db.entities.toRoomEntity
 import com.gfreeman.takeme.home.model.favs.remote.FirestoreFavoritesDataSource
@@ -35,11 +35,11 @@ class FavoriteRepositoryImpl @Inject constructor(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : FavoriteRepository {
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun observeFavorites(): Flow<List<FavoriteRoute>>{
+    override fun observeFavorites(): Flow<List<FavoriteItem>>{
         return observeCurrentUserId().flatMapLatest { uid ->
             if (uid == null) {
                 favoritesDao.observeFavorites().map { entities ->
-                    entities.map { entity -> entity.toDomain() }
+                    entities.mapNotNull { entity -> entity.toDomain() }
                 }
             } else {
                 firestoreDataSource.observeFavorites(uid)
@@ -47,7 +47,7 @@ class FavoriteRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun deleteFavoriteRoute(id: String): ResultDBOperation {
+    override suspend fun deleteFavorite(id: String): ResultDBOperation {
         val uid = firebaseAuth.currentUser?.uid
         return if (uid != null){
             firestoreDataSource.deleteFavorite(uid, id)
@@ -56,7 +56,7 @@ class FavoriteRepositoryImpl @Inject constructor(
                 val roomId = id.toIntOrNull() ?: return@withContext ResultError
                 val favorite = favoritesDao.findFavById(roomId)
                 if (favorite != null) {
-                    deleteFavorite(favorite)
+                    deleteFavoriteEntity(favorite)
                 } else {
                     ResultError
                 }
@@ -64,7 +64,7 @@ class FavoriteRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun findFavById(id: String): FavoriteRoute? {
+    override suspend fun findFavoriteById(id: String): FavoriteItem? {
         val uid = firebaseAuth.currentUser?.uid
         return if (uid != null){
             firestoreDataSource.findFavoriteById(uid, id)
@@ -76,32 +76,32 @@ class FavoriteRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun saveFavoriteRoute(favoriteRoute: FavoriteRoute): String? {
+    override suspend fun saveFavorite(favorite: FavoriteItem): String? {
         val uid = firebaseAuth.currentUser?.uid
         return if (uid != null){
-            firestoreDataSource.saveFavorite(uid, favoriteRoute)
+            firestoreDataSource.saveFavorite(uid, favorite)
         } else {
             withContext(ioDispatcher) {
                 try {
-                    return@withContext favoritesDao.addFavorite(favoriteRoute.toRoomEntity()).toString()
+                    return@withContext favoritesDao.addFavorite(favorite.toRoomEntity()).toString()
                 } catch (e: SQLiteException) {
-                    Log.e("FavoriteRepositoryImpl", "SQLite error saving favorite route", e)
+                    Log.e("FavoriteRepositoryImpl", "SQLite error saving favorite", e)
                     return@withContext null
                 } catch (e: IllegalStateException) {
-                    Log.e("FavoriteRepositoryImpl", "Database unavailable while saving favorite route", e)
+                    Log.e("FavoriteRepositoryImpl", "Database unavailable while saving favorite", e)
                     return@withContext null
                 }
             }
         }
     }
-    private fun deleteFavorite(favorite: FavoriteRouteEntity): ResultDBOperation = try {
+    private fun deleteFavoriteEntity(favorite: FavoriteEntity): ResultDBOperation = try {
         favoritesDao.deleteFavorite(favorite)
         ResultOk
     } catch (e: SQLiteException) {
-        Log.e("FavoriteRepositoryImpl", "SQLite error deleting favorite route", e)
+        Log.e("FavoriteRepositoryImpl", "SQLite error deleting favorite", e)
         ResultError
     } catch (e: IllegalStateException) {
-        Log.e("FavoriteRepositoryImpl", "Database unavailable while deleting favorite route", e)
+        Log.e("FavoriteRepositoryImpl", "Database unavailable while deleting favorite", e)
         ResultError
     }
 
