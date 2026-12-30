@@ -1,7 +1,9 @@
 package com.gfreeman.takeme.home.viewmodel.map
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.map.MapRepository
 import com.gfreeman.takeme.home.model.map.MapRequestError
 import com.gfreeman.takeme.home.model.map.Place
@@ -54,7 +56,7 @@ data class MapUiState(
     val selectedPoint: Point? = null,
     val routeLoadingSource: RouteLoadingSource? = null,
     val isCenteringLocation: Boolean = false,
-    val errorMessage: String? = null,
+    @StringRes val errorMessageRes: Int? = null,
     val navigateToWeather: Point? = null
 ) {
     val isLoadingRoute: Boolean
@@ -120,7 +122,7 @@ class MapViewModel @Inject constructor(
             _localState.update {
                 it.copy(
                     search = it.search.copy(isSearching = true),
-                    errorMessage = null
+                    errorMessageRes = null
                 )
             }
             try {
@@ -135,20 +137,24 @@ class MapViewModel @Inject constructor(
                         _localState.update {
                             it.copy(
                                 search = it.search.copy(results = outcome.results),
-                                errorMessage = if (outcome.results.isEmpty()) "No places found" else null
+                                errorMessageRes = if (outcome.results.isEmpty()) {
+                                    R.string.map_error_no_places_found
+                                } else {
+                                    null
+                                }
                             )
                         }
                     }
                     is PlaceSearchOutcome.Error -> {
-                        val message = when (outcome.reason) {
-                            MapRequestError.NETWORK -> "Search failed. Check your internet connection."
-                            MapRequestError.SERVER -> "Search service unavailable. Please try again."
-                            MapRequestError.INVALID_RESPONSE -> "Search failed due to an unexpected response."
+                        @StringRes val messageRes = when (outcome.reason) {
+                            MapRequestError.NETWORK -> R.string.map_error_search_network
+                            MapRequestError.SERVER -> R.string.map_error_search_server
+                            MapRequestError.INVALID_RESPONSE -> R.string.map_error_search_invalid_response
                         }
                         _localState.update {
                             it.copy(
                                 search = it.search.copy(results = emptyList()),
-                                errorMessage = message
+                                errorMessageRes = messageRes
                             )
                         }
                     }
@@ -164,8 +170,12 @@ class MapViewModel @Inject constructor(
     /**
      * Fetches route coordinates for a selected destination Place.
      */
-    fun selectDestination(destination: Place) {
-        loadRoute(destination = destination, source = RouteLoadingSource.SEARCH)
+    fun selectDestination(destination: Place, defaultStartName: String) {
+        loadRoute(
+            destination = destination,
+            source = RouteLoadingSource.SEARCH,
+            defaultStartName = defaultStartName
+        )
     }
 
     /**
@@ -174,7 +184,7 @@ class MapViewModel @Inject constructor(
     fun getRouteFromFavs(startPlace: Place, destination: Place) {
         routeJob?.cancel()
         routeJob = viewModelScope.launch {
-            _localState.update { it.copy(errorMessage = null) }
+            _localState.update { it.copy(errorMessageRes = null) }
             val latLngRoute = when (val outcome = mapRepository.getRoute(startPlace, destination)) {
                 is RouteOutcome.Success -> outcome.points.map {
                     LatLng(
@@ -184,13 +194,13 @@ class MapViewModel @Inject constructor(
                 }
                 RouteOutcome.NoRouteFound -> {
                     _localState.update {
-                        it.copy(errorMessage = "Could not find a route to this location")
+                        it.copy(errorMessageRes = R.string.map_error_route_not_found)
                     }
                     return@launch
                 }
                 is RouteOutcome.Error -> {
                     _localState.update {
-                        it.copy(errorMessage = outcome.reason.toRouteErrorMessage())
+                        it.copy(errorMessageRes = outcome.reason.toRouteErrorMessageRes())
                     }
                     return@launch
                 }
@@ -198,7 +208,7 @@ class MapViewModel @Inject constructor(
 
             if (latLngRoute.isEmpty()) {
                 _localState.update {
-                    it.copy(errorMessage = "Could not load favorite route. Please try again.")
+                    it.copy(errorMessageRes = R.string.map_error_favorite_route_load)
                 }
                 return@launch
             }
@@ -236,7 +246,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun clearMessages() {
-        _localState.update { it.copy(errorMessage = null) }
+        _localState.update { it.copy(errorMessageRes = null) }
     }
 
     fun getCurrentPosition() {
@@ -252,7 +262,7 @@ class MapViewModel @Inject constructor(
             if (currentPosition == null) {
                 _localState.update {
                     it.copy(
-                        errorMessage = "Unable to get your current location for weather. Check GPS and try again."
+                        errorMessageRes = R.string.map_error_weather_location_unavailable
                     )
                 }
                 return@launch
@@ -283,12 +293,12 @@ class MapViewModel @Inject constructor(
      */
     fun recalculateRoute() {
         if (navigationTracker.state.value !is NavigationUiState.Active) return
-        _localState.update { it.copy(errorMessage = null) }
+        _localState.update { it.copy(errorMessageRes = null) }
         navigationTracker.recalculateRoute(
             scope = viewModelScope,
             fallbackOrigin = _localState.value.userLocation,
-            onError = { message ->
-                _localState.update { it.copy(errorMessage = message) }
+            onError = { messageRes ->
+                _localState.update { it.copy(errorMessageRes = messageRes) }
             }
         )
     }
@@ -315,11 +325,18 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    fun drawRouteToSelectedPoint() {
+    fun drawRouteToSelectedPoint(
+        defaultStartName: String,
+        defaultDestinationName: String
+    ) {
         val selectedPoint = _localState.value.selectedPoint
         if (selectedPoint != null) {
-            val place = Place("Pinned location", selectedPoint)
-            loadRoute(place, RouteLoadingSource.SELECTED_POINT)
+            val place = Place(defaultDestinationName, selectedPoint)
+            loadRoute(
+                destination = place,
+                source = RouteLoadingSource.SELECTED_POINT,
+                defaultStartName = defaultStartName
+            )
         }
     }
 
@@ -344,7 +361,7 @@ class MapViewModel @Inject constructor(
             _localState.update {
                 it.copy(
                     isCenteringLocation = true,
-                    errorMessage = null
+                    errorMessageRes = null
                 )
             }
             try {
@@ -354,7 +371,7 @@ class MapViewModel @Inject constructor(
                         it.copy(
                             userLocation = freshLocation,
                             isCenteringLocation = false,
-                            errorMessage = null
+                            errorMessageRes = null
                         )
                     }
                     _centerOnLocationEvent.emit(
@@ -367,7 +384,7 @@ class MapViewModel @Inject constructor(
                     _localState.update {
                         it.copy(
                             isCenteringLocation = false,
-                            errorMessage = "Unable to get your current location. Check GPS and try again."
+                            errorMessageRes = R.string.map_error_location_unavailable
                         )
                     }
                 }
@@ -381,14 +398,18 @@ class MapViewModel @Inject constructor(
      * Loads a new route in preview mode from the user's current location to [destination],
      * showing the loading indicator associated with [source].
      */
-    private fun loadRoute(destination: Place, source: RouteLoadingSource) {
+    private fun loadRoute(
+        destination: Place,
+        source: RouteLoadingSource,
+        defaultStartName: String
+    ) {
         if (routeJob?.isActive == true) return
 
         routeJob = viewModelScope.launch {
             _localState.update {
                 it.copy(
                     selectedPoint = if (source == RouteLoadingSource.SEARCH) null else it.selectedPoint,
-                    errorMessage = null,
+                    errorMessageRes = null,
                     routeLoadingSource = source
                 )
             }
@@ -397,12 +418,12 @@ class MapViewModel @Inject constructor(
                 if (currentPos == null) {
                     _localState.update {
                         it.copy(
-                            errorMessage = "Unable to get your current location. Check GPS and try again."
+                            errorMessageRes = R.string.map_error_location_unavailable
                         )
                     }
                     return@launch
                 }
-                val start = Place("MyPosition", currentPos)
+                val start = Place(defaultStartName, currentPos)
                 val latLngRoute = when (val outcome = mapRepository.getRoute(start, destination)) {
                     is RouteOutcome.Success -> outcome.points.map {
                         LatLng(
@@ -412,20 +433,20 @@ class MapViewModel @Inject constructor(
                     }
                     RouteOutcome.NoRouteFound -> {
                         _localState.update {
-                            it.copy(errorMessage = "Could not find a route to this location")
+                            it.copy(errorMessageRes = R.string.map_error_route_not_found)
                         }
                         return@launch
                     }
                     is RouteOutcome.Error -> {
                         _localState.update {
-                            it.copy(errorMessage = outcome.reason.toRouteErrorMessage())
+                            it.copy(errorMessageRes = outcome.reason.toRouteErrorMessageRes())
                         }
                         return@launch
                     }
                 }
                 if (latLngRoute.isEmpty()) {
                     _localState.update {
-                        it.copy(errorMessage = "Could not find a route to this location")
+                        it.copy(errorMessageRes = R.string.map_error_route_not_found)
                     }
                     return@launch
                 }

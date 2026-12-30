@@ -1,5 +1,7 @@
 package com.gfreeman.takeme.home.viewmodel.map
 
+import androidx.annotation.StringRes
+import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.map.LocationUpdate
 import com.gfreeman.takeme.home.model.map.MapRepository
 import com.gfreeman.takeme.home.model.map.Place
@@ -137,7 +139,7 @@ class NavigationTracker @Inject constructor(
     fun recalculateRoute(
         scope: CoroutineScope,
         fallbackOrigin: Point?,
-        onError: (String) -> Unit
+        onError: (Int) -> Unit
     ) {
         val active = _state.value as? NavigationUiState.Active ?: return
         if (rerouteJob?.isActive == true) return
@@ -175,13 +177,13 @@ class NavigationTracker @Inject constructor(
                     )
                     RouteOutcome.NoRouteFound -> {
                         handleRerouteFailure(
-                            message = "Could not find a new route to your destination",
+                            messageRes = R.string.map_error_reroute_not_found,
                             onError = onError
                         )
                     }
                     is RouteOutcome.Error -> {
                         handleRerouteFailure(
-                            message = outcome.reason.toRouteErrorMessage(),
+                            messageRes = outcome.reason.toRouteErrorMessageRes(),
                             onError = onError
                         )
                     }
@@ -347,14 +349,14 @@ class NavigationTracker @Inject constructor(
     private fun applyRecalculatedRoute(
         points: List<Point>,
         fallbackOrigin: Point,
-        onError: (String) -> Unit
+        onError: (Int) -> Unit
     ) {
         val latLngRoute = points.map {
             LatLng(latitude = it.latitude, longitude = it.longitude)
         }
         if (latLngRoute.size < 2) {
             handleRerouteFailure(
-                message = "Could not find a new route to your destination",
+                messageRes = R.string.map_error_reroute_not_found,
                 onError = onError
             )
             return
@@ -410,9 +412,9 @@ class NavigationTracker @Inject constructor(
 
     /**
      * Keeps active navigation running with the existing route when recalculation fails,
-     * restoring the banner state via [fallbackDeviationState] and surfacing [message] via [onError].
+     * restoring the banner state via [fallbackDeviationState] and surfacing [messageRes] via [onError].
      */
-    private fun handleRerouteFailure(message: String, onError: (String) -> Unit) {
+    private fun handleRerouteFailure(@StringRes messageRes: Int, onError: (Int) -> Unit) {
         _state.update { current ->
             if (current is NavigationUiState.Active) {
                 current.copy(deviationState = fallbackDeviationState())
@@ -420,6 +422,6 @@ class NavigationTracker @Inject constructor(
                 current
             }
         }
-        onError(message)
+        onError(messageRes)
     }
 }

@@ -1,7 +1,9 @@
 package com.gfreeman.takeme.home.viewmodel.map
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.favs.FavoriteRepository
 import com.gfreeman.takeme.home.model.favs.FavoriteRoute
 import com.gfreeman.takeme.home.model.favs.ResultError
@@ -29,8 +31,8 @@ data class ArrivedToDestinationUiState(
     val showNameDialog: Boolean = false,
     val startPointNameInput: String = "",
     val destinationNameInput: String = "",
-    val userMessage: String? = null,
-    val errorMessage: String? = null
+    @StringRes val userMessageRes: Int? = null,
+    @StringRes val errorMessageRes: Int? = null
 )
 
 /**
@@ -70,7 +72,7 @@ class ArrivedToDestinationViewModel @Inject constructor(
         val newFavState = !_uiState.value.isFavorite
 
         if (currentStart == null || currentFinish == null) {
-            _uiState.update { it.copy(errorMessage = "Places are null!") }
+            _uiState.update { it.copy(errorMessageRes = R.string.arrived_error_missing_places) }
             return
         }
 
@@ -137,14 +139,14 @@ class ArrivedToDestinationViewModel @Inject constructor(
                         _uiState.update {
                             it.copy(
                                 isFavorite = true,
-                                userMessage = "Route saved to favorites!"
+                                userMessageRes = R.string.arrived_favorite_saved_message
                             )
                         }
                     } else {
                         _uiState.update {
                             it.copy(
                                 isFavorite = false,
-                                errorMessage = "Could not save favorite route."
+                                errorMessageRes = R.string.arrived_error_save_favorite
                             )
                         }
                     }
@@ -156,14 +158,14 @@ class ArrivedToDestinationViewModel @Inject constructor(
                         _uiState.update {
                             it.copy(
                                 isFavorite = false,
-                                userMessage = "Route removed from favorites!"
+                                userMessageRes = R.string.arrived_favorite_removed_message
                             )
                         }
                     } else if (result == ResultError) {
                         _uiState.update {
                             it.copy(
                                 isFavorite = true,
-                                errorMessage = "Could not remove favorite route."
+                                errorMessageRes = R.string.arrived_error_remove_favorite
                             )
                         }
                     }
@@ -174,7 +176,7 @@ class ArrivedToDestinationViewModel @Inject constructor(
         }
     }
     fun clearMessages() {
-        _uiState.update { it.copy(userMessage = null, errorMessage = null) }
+        _uiState.update { it.copy(userMessageRes = null, errorMessageRes = null) }
     }
     fun onDestinationNameChanged(name: String) {
         _uiState.update { it.copy(destinationNameInput = name) }

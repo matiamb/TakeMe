@@ -1,7 +1,9 @@
 package com.gfreeman.takeme.login.viewmodel
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gfreeman.takeme.R
 import com.gfreeman.takeme.login.model.AuthRepository
 import com.gfreeman.takeme.login.model.AuthResponse
 import com.gfreeman.takeme.login.model.GoogleSignInError
@@ -21,8 +23,8 @@ data class LoginUiState(
     val password: String = "",
     val isPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
-    val errorMessage: String? = null,
-    val userMessage: String? = null,
+    @StringRes val errorMessageRes: Int? = null,
+    @StringRes val userMessageRes: Int? = null,
     val isLoginSuccess: Boolean = false
 )
 
@@ -54,26 +56,26 @@ class LoginViewModel @Inject constructor(
         val password = _uiState.value.password
 
         if (email.isEmpty() || password.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Please complete both email and password") }
+            _uiState.update { it.copy(errorMessageRes = R.string.login_error_empty_fields) }
             return
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, errorMessageRes = null) }
             handleAuthResponse(
                 authRepository.login(email, password),
-                userMessage = "Welcome!"
+                userMessageRes = R.string.login_welcome_message
             )
         }
     }
     fun loginWithGoogle(idToken: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, errorMessageRes = null) }
             handleAuthResponse(authRepository.loginWithGoogle(idToken))
         }
     }
     fun onGoogleSignInStarted() {
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        _uiState.update { it.copy(isLoading = true, errorMessageRes = null) }
     }
 
     fun onGoogleSignInCancelled() {
@@ -84,14 +86,14 @@ class LoginViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 isLoading = false,
-                errorMessage = error.toUserMessage()
+                errorMessageRes = error.toUserMessageRes()
             )
         }
     }
     fun sendPasswordResetEmail() {
         val email = _uiState.value.email.trim()
         if (email.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Please complete the email field with your email") }
+            _uiState.update { it.copy(errorMessageRes = R.string.login_error_empty_email_reset) }
             return
         }
 
@@ -100,18 +102,18 @@ class LoginViewModel @Inject constructor(
             handleAuthResponse(
                 authRepository.sendPasswordResetEmail(email),
                 isLoginSuccess = false,
-                userMessage = "If an account exists for that email, a password reset link has been sent."
+                userMessageRes = R.string.login_password_reset_sent
             )
         }
     }
 
     fun clearMessages() {
-        _uiState.update { it.copy(errorMessage = null, userMessage = null) }
+        _uiState.update { it.copy(errorMessageRes = null, userMessageRes = null) }
     }
     private fun handleAuthResponse(
         result: AuthResponse,
         isLoginSuccess: Boolean = true,
-        userMessage: String? = null
+        @StringRes userMessageRes: Int? = null
     ) {
         when (result) {
             AuthResponse.Success -> {
@@ -119,15 +121,15 @@ class LoginViewModel @Inject constructor(
                     it.copy(
                         isLoading = false,
                         isLoginSuccess = isLoginSuccess,
-                        userMessage = userMessage
-                        )
+                        userMessageRes = userMessageRes
+                    )
                 }
             }
             is AuthResponse.Error -> {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = result.reason.toUserMessage()
+                        errorMessageRes = result.reason.toUserMessageRes()
                     )
                 }
             }

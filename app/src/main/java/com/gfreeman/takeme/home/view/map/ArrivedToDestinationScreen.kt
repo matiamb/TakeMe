@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -65,13 +66,13 @@ fun ArrivedToDestinationScreen(
     val context = LocalContext.current
 
     // Observe info or error messages
-    LaunchedEffect(uiState.userMessage, uiState.errorMessage) {
-        uiState.userMessage?.let { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    LaunchedEffect(uiState.userMessageRes, uiState.errorMessageRes) {
+        uiState.userMessageRes?.let { msgRes ->
+            Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show()
             viewModel.clearMessages()
         }
-        uiState.errorMessage?.let { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        uiState.errorMessageRes?.let { msgRes ->
+            Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show()
             viewModel.clearMessages()
         }
     }
@@ -116,7 +117,7 @@ fun ArrivedToDestinationScreen(
 
             // Congratulations Title
             Text(
-                text = "Congratulations!\nYou've arrived at your destination.",
+                text = stringResource(R.string.arrived_congratulations_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -169,8 +170,9 @@ fun ArrivedRouteCard(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    val defaultStartLocation = stringResource(R.string.arrived_default_start_location)
                     Text(
-                        text = startPlace?.displayName?.ifEmpty { "Start Location" } ?: "Start Location",
+                        text = startPlace?.displayName?.ifEmpty { defaultStartLocation } ?: defaultStartLocation,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -189,7 +191,8 @@ fun ArrivedRouteCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = finishPlace?.displayName?.split(",")?.take(3)?.joinToString(",") ?: "Destination",
+                        text = finishPlace?.displayName?.split(",")?.take(3)?.joinToString(",")
+                            ?: stringResource(R.string.arrived_default_destination),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -211,7 +214,7 @@ fun ArrivedRouteCard(
                 } else {
                     Icon(
                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Save Favorite Route",
+                        contentDescription = stringResource(R.string.arrived_save_favorite_cd),
                         tint = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
                     )
                 }
@@ -229,7 +232,7 @@ fun SaveFavoriteDialog(
 ){
     AlertDialog(
         onDismissRequest = onDismissDialog,
-        title = { Text("Name Favorite Route") },
+        title = { Text(stringResource(R.string.arrived_save_dialog_title)) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -238,7 +241,7 @@ fun SaveFavoriteDialog(
                 OutlinedTextField(
                     value = uiState.startPointNameInput,
                     onValueChange = { onStartNameChanged(it) },
-                    label = { Text("Starting Place Name") },
+                    label = { Text(stringResource(R.string.arrived_save_dialog_start_label)) },
                     placeholder = {
                         Text(
                             text = uiState.startPlace?.displayName ?: ""
@@ -251,7 +254,7 @@ fun SaveFavoriteDialog(
                 OutlinedTextField(
                     value = uiState.destinationNameInput,
                     onValueChange = { onFinishNameChanged(it) },
-                    label = { Text("Destination Place Name") },
+                    label = { Text(stringResource(R.string.arrived_save_dialog_destination_label)) },
                     placeholder = {
                         Text(
                             text = formatPlaceInput(uiState.finishPlace?.displayName),
@@ -268,12 +271,12 @@ fun SaveFavoriteDialog(
         },
         confirmButton = {
             TextButton(onClick = onSaveFavorite) {
-                Text("Save")
+                Text(stringResource(R.string.common_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismissDialog) {
-                Text("Cancel")
+                Text(stringResource(R.string.common_cancel))
             }
         }
     )

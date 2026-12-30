@@ -1,5 +1,7 @@
 package com.gfreeman.takeme.home.viewmodel.map
 
+import androidx.annotation.StringRes
+import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.map.MapRequestError
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.PlaceSearchResult
@@ -52,8 +54,9 @@ val NavigationUiState.routePointsOrEmpty: List<LatLng>
         is NavigationUiState.Active -> routePoints
     }
 
-internal fun MapRequestError.toRouteErrorMessage(): String = when (this) {
-    MapRequestError.NETWORK -> "Could not load route. Check your internet connection."
-    MapRequestError.SERVER -> "Routing service unavailable. Please try again."
-    MapRequestError.INVALID_RESPONSE -> "Could not load route due to an unexpected response."
+@StringRes
+internal fun MapRequestError.toRouteErrorMessageRes(): Int = when (this) {
+    MapRequestError.NETWORK -> R.string.map_error_route_network
+    MapRequestError.SERVER -> R.string.map_error_route_server
+    MapRequestError.INVALID_RESPONSE -> R.string.map_error_route_invalid_response
 }

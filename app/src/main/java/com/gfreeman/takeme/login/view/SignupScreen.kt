@@ -8,8 +8,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gfreeman.takeme.R
 import com.gfreeman.takeme.login.viewmodel.SignupViewModel
 
 /**
@@ -24,19 +26,23 @@ fun SignupScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    LaunchedEffect(uiState.errorMessage, uiState.isSignupSuccess) {
-        uiState.errorMessage?.let { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    LaunchedEffect(uiState.errorMessageRes, uiState.isSignupSuccess) {
+        uiState.errorMessageRes?.let { msgRes ->
+            Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show()
             viewModel.clearErrorMessage()
         }
         if (uiState.isSignupSuccess) {
-            Toast.makeText(context, "Account created successfully!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                R.string.signup_success_message,
+                Toast.LENGTH_SHORT
+            ).show()
             onSignupSuccess()
         }
     }
 
     AuthScreenContainer {
-        AuthHeader(title = "Create Account")
+        AuthHeader(title = stringResource(R.string.signup_title))
 
         Spacer(modifier = Modifier.height(32.dp))
 
@@ -57,7 +63,7 @@ fun SignupScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         AuthPrimaryButton(
-            text = "Sign Up",
+            text = stringResource(R.string.auth_signup_action),
             isLoading = uiState.isLoading,
             onClick = { viewModel.signUp() }
         )
@@ -65,8 +71,8 @@ fun SignupScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         AuthFooter(
-            promptText = "Already have an account?",
-            actionText = "Log In",
+            promptText = stringResource(R.string.signup_have_account_prompt),
+            actionText = stringResource(R.string.auth_login_action),
             onActionClick = onLoginClick
         )
     }

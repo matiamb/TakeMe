@@ -24,7 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
+import com.gfreeman.takeme.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,12 +42,12 @@ fun WeatherReportScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Weather Forecast") },
+                title = { Text(stringResource(R.string.weather_screen_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.common_back)
                         )
                     }
                 }
