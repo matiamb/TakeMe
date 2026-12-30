@@ -204,6 +204,7 @@ fun MapScreen(
                 navigation = navigation,
                 selectedPoint = uiState.selectedPoint,
                 isSelectedPointSaved = uiState.isSelectedPointSaved,
+                isPreviewDestinationSaved = uiState.isPreviewDestinationSaved,
                 routeLoadingSource = uiState.routeLoadingSource,
                 onDirectionsClick = {
                     withLocationPermission {
@@ -217,6 +218,9 @@ fun MapScreen(
                 },
                 onSaveSelectedPointClick = {
                     viewModel.onSaveSelectedPointClicked(pinnedLocationLabel)
+                },
+                onSavePreviewDestinationClick = {
+                    viewModel.onSavePreviewDestinationClicked()
                 },
                 onStartNavigationClick = {
                     withLocationPermission { viewModel.startTrackingLocation() }
@@ -280,20 +284,26 @@ private fun MapBottomOverlay(
     navigation: NavigationUiState,
     selectedPoint: Point?,
     isSelectedPointSaved: Boolean,
+    isPreviewDestinationSaved: Boolean,
     routeLoadingSource: RouteLoadingSource?,
     onDirectionsClick: () -> Unit,
     onSaveSelectedPointClick: () -> Unit,
+    onSavePreviewDestinationClick: () -> Unit,
     onStartNavigationClick: () -> Unit,
     onRecalculateClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val previewNavigation = navigation as? NavigationUiState.Preview
     val activeNavigation = navigation as? NavigationUiState.Active
     val isNavigationActive = activeNavigation != null
     val hasRoute = navigation.hasRoute
     val deviationState = activeNavigation?.deviationState ?: RouteDeviationState.ON_ROUTE
 
-    // Keep the last visible deviation state so the banner animates out smoothly when
-    // transitioning back to ON_ROUTE instead of vanishing on the first exit frame.
+    // Keep the last visible preview/deviation state so exit animations don't flicker on the first exit frame.
+    var showPreviewFavoriteButton by remember { mutableStateOf(false) }
+    if (previewNavigation != null) {
+        showPreviewFavoriteButton = !previewNavigation.isFromFavorites
+    }
     var lastDeviationState by remember { mutableStateOf(RouteDeviationState.OFF_ROUTE) }
     if (deviationState != RouteDeviationState.ON_ROUTE) {
         lastDeviationState = deviationState
@@ -318,36 +328,32 @@ private fun MapBottomOverlay(
                     onClick = onDirectionsClick,
                     isLoading = isLoadingSelectedPoint
                 )
-                FloatingActionButton(
-                    onClick = { if (!isLoadingSelectedPoint) onSaveSelectedPointClick() },
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ) {
-                    Icon(
-                        imageVector = if (isSelectedPointSaved) {
-                            Icons.Default.Favorite
-                        } else {
-                            Icons.Default.FavoriteBorder
-                        },
-                        contentDescription = stringResource(R.string.favorite_destination_save_cd),
-                        tint = if (isSelectedPointSaved) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        }
-                    )
-                }
+                SaveFavoriteFab(
+                    isSaved = isSelectedPointSaved,
+                    onClick = { if (!isLoadingSelectedPoint) onSaveSelectedPointClick() }
+                )
             }
         }
         AnimatedVisibility(
-            visible = navigation is NavigationUiState.Preview,
+            visible = previewNavigation != null,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it }
         ) {
-            MapActionFab(
-                text = stringResource(R.string.map_action_start),
-                onClick = onStartNavigationClick
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MapActionFab(
+                    text = stringResource(R.string.map_action_start),
+                    onClick = onStartNavigationClick
+                )
+                if (showPreviewFavoriteButton) {
+                    SaveFavoriteFab(
+                        isSaved = isPreviewDestinationSaved,
+                        onClick = onSavePreviewDestinationClick
+                    )
+                }
+            }
         }
         AnimatedVisibility(
             visible = isNavigationActive && deviationState != RouteDeviationState.ON_ROUTE,
@@ -572,6 +578,34 @@ fun MapActionFab(
         },
         modifier = modifier
     )
+}
+
+@Composable
+private fun SaveFavoriteFab(
+    isSaved: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FloatingActionButton(
+        onClick = onClick,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = modifier
+    ) {
+        Icon(
+            imageVector = if (isSaved) {
+                Icons.Default.Favorite
+            } else {
+                Icons.Default.FavoriteBorder
+            },
+            contentDescription = stringResource(R.string.favorite_destination_save_cd),
+            tint = if (isSaved) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            }
+        )
+    }
 }
 
 /**

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +50,7 @@ import com.gfreeman.takeme.R
 import com.gfreeman.takeme.home.model.map.Place
 import com.gfreeman.takeme.home.model.map.formatPlaceDisplayName
 import com.gfreeman.takeme.home.view.fav.SaveFavoriteDialog
+import com.gfreeman.takeme.home.viewmodel.map.ArrivedFavoriteType
 import com.gfreeman.takeme.home.viewmodel.map.ArrivedToDestinationViewModel
 
 /**
@@ -88,24 +90,43 @@ fun ArrivedToDestinationScreen(
             onDismiss = { viewModel.dismissDialog() },
             isSaving = uiState.isSavingFavorite,
             extraContent = {
-                OutlinedTextField(
-                    value = uiState.startPointNameInput,
-                    onValueChange = { startInput ->
-                        viewModel.onStartPointNameChanged(startInput)
-                    },
-                    label = { Text(stringResource(R.string.arrived_save_dialog_start_label)) },
-                    placeholder = {
-                        Text(
-                            text = uiState.startPlace?.displayName ?: "",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    enabled = !uiState.isSavingFavorite,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
-                )
+                ) {
+                    FilterChip(
+                        selected = uiState.selectedFavoriteType == ArrivedFavoriteType.ROUTE,
+                        onClick = { viewModel.onFavoriteTypeSelected(ArrivedFavoriteType.ROUTE) },
+                        enabled = uiState.canSaveFullRoute && !uiState.isSavingFavorite,
+                        label = { Text(stringResource(R.string.arrived_save_mode_route)) }
+                    )
+                    FilterChip(
+                        selected = uiState.selectedFavoriteType == ArrivedFavoriteType.DESTINATION,
+                        onClick = { viewModel.onFavoriteTypeSelected(ArrivedFavoriteType.DESTINATION) },
+                        enabled = !uiState.isSavingFavorite,
+                        label = { Text(stringResource(R.string.arrived_save_mode_destination)) }
+                    )
+                }
+                if (uiState.selectedFavoriteType == ArrivedFavoriteType.ROUTE) {
+                    OutlinedTextField(
+                        value = uiState.startPointNameInput,
+                        onValueChange = { startInput ->
+                            viewModel.onStartPointNameChanged(startInput)
+                        },
+                        label = { Text(stringResource(R.string.arrived_save_dialog_start_label)) },
+                        placeholder = {
+                            Text(
+                                text = uiState.startPlace?.displayName ?: "",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        enabled = !uiState.isSavingFavorite,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         )
     }

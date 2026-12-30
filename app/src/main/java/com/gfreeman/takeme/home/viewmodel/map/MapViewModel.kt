@@ -61,6 +61,7 @@ data class MapUiState(
     val userLocation: Point? = null,
     val selectedPoint: Point? = null,
     val isSelectedPointSaved: Boolean = false,
+    val isPreviewDestinationSaved: Boolean = false,
     val saveDestinationDialog: SaveDestinationDialogState? = null,
     val routeLoadingSource: RouteLoadingSource? = null,
     val isCenteringLocation: Boolean = false,
@@ -233,7 +234,8 @@ class MapViewModel @Inject constructor(
                 it.copy(
                     search = it.search.copy(results = emptyList()),
                     selectedPoint = null,
-                    isSelectedPointSaved = false
+                    isSelectedPointSaved = false,
+                    isPreviewDestinationSaved = false
                 )
             }
         }
@@ -262,6 +264,7 @@ class MapViewModel @Inject constructor(
             it.copy(
                 selectedPoint = null,
                 isSelectedPointSaved = false,
+                isPreviewDestinationSaved = false,
                 routeLoadingSource = null
             )
         }
@@ -305,6 +308,7 @@ class MapViewModel @Inject constructor(
      * Starts live turn-by-turn location tracking for the currently loaded route.
      */
     fun startTrackingLocation() {
+        _localState.update { it.copy(isPreviewDestinationSaved = false) }
         navigationTracker.startTracking(
             scope = viewModelScope,
             initialUserLocation = _localState.value.userLocation,
@@ -377,6 +381,11 @@ class MapViewModel @Inject constructor(
         onSaveDestinationClicked(Place(defaultDestinationName, selectedPoint))
     }
 
+    fun onSavePreviewDestinationClicked() {
+        val preview = navigationTracker.state.value as? NavigationUiState.Preview ?: return
+        onSaveDestinationClicked(preview.destinationPlace)
+    }
+
     fun onSaveDestinationClicked(place: Place) {
         _localState.update {
             it.copy(saveDestinationDialog = SaveDestinationDialogState(place = place))
@@ -424,10 +433,12 @@ class MapViewModel @Inject constructor(
                     )
                 )
                 if (savedId != null) {
+                    val isPreview = navigationTracker.state.value is NavigationUiState.Preview
                     _localState.update {
                         it.copy(
                             saveDestinationDialog = null,
-                            isSelectedPointSaved = true,
+                            isSelectedPointSaved = if (it.selectedPoint != null) true else it.isSelectedPointSaved,
+                            isPreviewDestinationSaved = if (isPreview) true else it.isPreviewDestinationSaved,
                             userMessageRes = R.string.favorite_destination_saved_message
                         )
                     }
@@ -582,6 +593,11 @@ class MapViewModel @Inject constructor(
                         search = it.search.copy(results = emptyList()),
                         selectedPoint = null,
                         isSelectedPointSaved = false,
+                        isPreviewDestinationSaved = if (source == RouteLoadingSource.SELECTED_POINT) {
+                            it.isSelectedPointSaved
+                        } else {
+                            false
+                        },
                         routeLoadingSource = null
                     )
                 }

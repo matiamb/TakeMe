@@ -70,6 +70,8 @@
     <string name="favorite_destination_save_cd">Save Favorite Destination</string>
     <string name="favorite_destination_saved_message">Destination saved to favorites!</string>
     <string name="favorite_destination_save_error">Could not save favorite destination.</string>
+    <string name="favorite_destination_removed_message">Destination removed from favorites!</string>
+    <string name="favorite_destination_remove_error">Could not remove favorite destination.</string>
 
     <!-- Profile -->
     <string name="profile_screen_title">MY PROFILE</string>
@@ -129,7 +131,9 @@
     <string name="arrived_default_start_location">Start Location</string>
     <string name="arrived_default_destination">Destination</string>
     <string name="arrived_save_favorite_cd">Save Favorite Route</string>
-    <string name="arrived_save_dialog_title">Name Favorite Route</string>
+    <string name="arrived_save_dialog_title">Save to Favorites</string>
+    <string name="arrived_save_mode_route">Full Route</string>
+    <string name="arrived_save_mode_destination">Destination Only</string>
     <string name="arrived_save_dialog_start_label">Starting Place Name</string>
     <string name="arrived_save_dialog_destination_label">Destination Place Name</string>
     <string name="arrived_error_missing_places">Could not save route. Location data is missing.</string>
