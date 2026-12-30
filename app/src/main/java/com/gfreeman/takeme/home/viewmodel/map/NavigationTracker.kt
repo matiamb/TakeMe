@@ -285,7 +285,11 @@ class NavigationTracker @Inject constructor(
     ): ArrivalCheckResult {
         val destination = active.destinationPlace
         val distanceToDestination = MapsManager.calculateDistance(currentPoint, destination.point)
-        val isNearDestination = distanceToDestination <= ARRIVAL_RADIUS_METERS
+        val distanceToRouteEnd = active.routePoints.lastOrNull()?.let { end ->
+            MapsManager.calculateDistance(currentPoint, Point(end.latitude, end.longitude))
+        }
+        val effectiveDistance = minOf(distanceToDestination, distanceToRouteEnd ?: Double.POSITIVE_INFINITY)
+        val isNearDestination = effectiveDistance <= ARRIVAL_RADIUS_METERS
 
         arrivalReadingsInRange = if (isNearDestination) arrivalReadingsInRange + 1 else 0
 
