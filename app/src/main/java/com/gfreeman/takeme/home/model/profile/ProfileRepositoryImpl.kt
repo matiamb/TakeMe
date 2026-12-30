@@ -22,22 +22,24 @@ class ProfileRepositoryImpl @Inject constructor(
 
     override fun getUserData(): UserProfile {
         val currentUser = firebaseAuth.currentUser
-        if (currentUser != null){
+        if (currentUser != null) {
             val name = currentUser.displayName?.takeIf {
                 it.isNotBlank()
-            } ?: currentUser.email?.substringBefore("@") ?: "TakeMe User"
+            } ?: currentUser.email?.substringBefore("@") ?: ""
             val email = currentUser.email ?: ""
             val pic = currentUser.photoUrl?.toString()
             return UserProfile(
                 name = name,
                 email = email,
-                profilePic = pic
+                profilePic = pic,
+                isGuest = false
             )
         } else {
             return UserProfile(
-                name = "Guest",
-                email = "Not signed in",
-                profilePic = null
+                name = "",
+                email = "",
+                profilePic = null,
+                isGuest = true
             )
         }
     }

@@ -78,9 +78,19 @@ fun ProfileScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // User Header Card
+        val displayName = if (uiState.isGuest) {
+            stringResource(R.string.profile_guest_name)
+        } else {
+            uiState.name.ifBlank { stringResource(R.string.profile_default_user_name) }
+        }
+        val displayEmail = if (uiState.isGuest) {
+            stringResource(R.string.profile_not_signed_in)
+        } else {
+            uiState.email
+        }
         UserProfileCard(
-            name = uiState.name.ifEmpty { "User Name" },
-            email = uiState.email.ifEmpty { "user@example.com" },
+            name = displayName,
+            email = displayEmail,
             photoUrl = uiState.profilePic
         )
 

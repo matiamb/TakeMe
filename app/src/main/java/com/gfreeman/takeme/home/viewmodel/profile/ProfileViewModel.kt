@@ -18,6 +18,7 @@ data class ProfileUiState(
     val name: String = "",
     val email: String = "",
     val profilePic: String? = null,
+    val isGuest: Boolean = false,
     val isLoggedOut: Boolean = false,
     val isLoggingOut: Boolean = false
 )
@@ -44,6 +45,7 @@ class ProfileViewModel @Inject constructor(
                 name = user.name,
                 email = user.email,
                 profilePic = user.profilePic,
+                isGuest = user.isGuest,
                 isLoggedOut = false
             )
         }

@@ -81,6 +81,9 @@
     <string name="profile_logout_subtitle">Log out from this device</string>
     <string name="profile_logging_out_subtitle">Logging out...</string>
     <string name="profile_picture_cd">User Profile Picture</string>
+    <string name="profile_default_user_name">TakeMe User</string>
+    <string name="profile_guest_name">Guest</string>
+    <string name="profile_not_signed_in">Not signed in</string>
 
     <!-- Map & Navigation -->
     <string name="map_search_placeholder">Search places or destination...</string>
